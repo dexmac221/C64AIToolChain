@@ -1,14 +1,15 @@
 # Christmas demos
 
-## 2026: a tree, falling snow and a carol medley (made for a real SX-64)
+## 2026: a tree, falling snow and a carol medley
 
 ![Christmas 2026 demo](xmas2026.gif)
 
 *The English version in VICE. The GIF has 10 frames a second; the demo runs at 50.
-A 3x copy without the border, for sharing: [xmas2026_large.gif](xmas2026_large.gif).*
+A 3x copy without the border, for sharing: [xmas2026_large.gif](xmas2026_large.gif).
+The Italian version: [xmas2026_it.gif](xmas2026_it.gif), [3x copy](xmas2026_it_large.gif).*
 
 A Christmas card for a real Commodore 64, written by Claude (Opus 5.5) in
-Claude Code on 2026-12-03 for an SX-64:
+Claude Code on 2026-12-03, first for a video on an SX-64:
 
 - **a multicolour bitmap** drawn by a program (`xmasgen.py`): the tree in
   five tiers lit by the moon, garlands of lights, baubles, presents, a
@@ -27,9 +28,9 @@ Claude Code on 2026-12-03 for an SX-64:
 - a fade-in from black.
 
 Two versions, the same demo: **Italian** (`xmas.prg`, `xmas.d64`, title
-"BUON NATALE", made for the SX-64 video) and **English** (`xmas_en.prg`,
-`xmas_en.d64`, title "MERRY CHRISTMAS"). The English scroll text names no
-particular machine, so it can go to any C64, any emulator, any feed.
+"BUON NATALE") and **English** (`xmas_en.prg`, `xmas_en.d64`, title
+"MERRY CHRISTMAS"). Neither scroll text names a particular machine, so
+both can go to any C64, any emulator, any feed.
 
 ### On the real machine
 

@@ -2,7 +2,7 @@
 
 **C64AIToolChain** is a Commodore 64 development toolchain designed as a **creative benchmark for AI agents**. An agent is dropped into this workspace with a cross-compiler, an emulator it can drive through a socket, and a set of rules, and is asked to design, build, play-test and ship games for a 1982 computer — C and 6502 assembly, 64 KB, no debugger but the one it writes itself.
 
-**Tested with:** **Google Gemini 3** · **Claude Sonnet 4.5 / 4.6** · **Claude Opus 4.5 / 4.6** (GitHub Copilot, Cursor) · **OpenAI GPT-5.5 / Codex** · **Claude Fable 5** · **Claude Fable 5.1** · **Claude Fable 5.2** (Claude Code)
+**Tested with:** **Google Gemini 3** · **Claude Sonnet 4.5 / 4.6** · **Claude Opus 4.5 / 4.6** (GitHub Copilot, Cursor) · **OpenAI GPT-5.5 / Codex** · **Claude Fable 5** · **Claude Fable 5.1** · **Claude Fable 5.2** · **Claude Opus 5.5** (Claude Code)
 
 ### How It Works as a Benchmark
 
@@ -14,13 +14,23 @@ The agent is given the workspace and asked to:
 
 This tests sustained, multi-domain autonomous problem-solving: game design, systems programming, hardware constraints, memory layout, measurement, visual debugging, and iterative refinement — over sessions that last days. Unlike benchmarks such as ARC-AGI (pattern recognition), SWE-bench (isolated bug fixes), or HumanEval (function-level generation), this measures an agent's ability to **hold a complex constrained system in context and ship a working product**, and to say honestly, with numbers, when it has not.
 
-Several generations of models have worked here, and the showcase below runs newest first: **Fable 5.2** on FULGOR in Claude Code; **OpenAI Codex** on DEEP SIGNAL; **Fable 5.1** on IRON VEIN and **Fable 5** on ION RIFT, GHOST KEEP and Boulder Rush, both in Claude Code, where the agent also built its own measurement and testing tools; **GPT-5.5** on Dreadline and Sky Miner; the **Opus 4.6** original in Copilot (METEOR STORM), Sonnet and Opus 4.x on the mid-period games; and the **Gemini 3** and **Sonnet 4.5** clones that started it all (Space Invaders, Arkanoid, Pac-Man, Snake, Tetris…).
+Several generations of models have worked here, and the showcase below runs newest first: **Opus 5.5** on the Christmas 2026 demo and **Fable 5.2** on FULGOR, both in Claude Code; **OpenAI Codex** on DEEP SIGNAL; **Fable 5.1** on IRON VEIN and **Fable 5** on ION RIFT, GHOST KEEP and Boulder Rush, both in Claude Code, where the agent also built its own measurement and testing tools; **GPT-5.5** on Dreadline and Sky Miner; the **Opus 4.6** original in Copilot (METEOR STORM), Sonnet and Opus 4.x on the mid-period games; and the **Gemini 3** and **Sonnet 4.5** clones that started it all (Space Invaders, Arkanoid, Pac-Man, Snake, Tetris…).
 
 > **All `.prg` files are included pre-compiled** — load them directly in VICE without needing cc65.
 
 ---
 
 ## 🎮 Game Showcase
+
+### 🎄 Christmas 2026 — *Claude Code (Opus 5.5)*
+
+<p align="center">
+  <img src="christmas/xmas2026.gif" alt="Christmas 2026 demo, English version" width="480">
+</p>
+
+A Christmas card for a PAL Commodore 64: a multicolour bitmap tree drawn by a program, lights that twinkle through colour RAM alone, 32 snowflakes in three depths from the eight hardware sprites (each one reused four times down the screen), a scroll text, and "Jingle Bells" and "We Wish You a Merry Christmas" as a three-voice SID medley. One source builds two versions, English (`christmas/xmas_en.d64`) and Italian (`christmas/xmas.d64`). The first version missed about one frame in three: the human saw the stutter that the agent's own check had not caught. Reworking the frame budget (about 9,500 cycles a frame are left to the main loop) brought it to 0 missed frames over 110 s from power-on in both versions, measured in VICE; it has not yet run on real hardware. [Demo, build and frame budget](christmas/README.md)
+
+---
 
 ### ⚡ FULGOR — *Claude Code (Fable 5.2)*
 
@@ -176,7 +186,7 @@ The original proof-of-concept game for this toolchain. Written in 6502 Assembly 
 | **Fire** | `fire/` | Fire animation effect |
 | **Scroller** | `scroller/` | Text scrolling demo |
 | **Matrix** | `matrix/` | Matrix rain effect with custom kanji charset |
-| **Christmas** | `christmas/` | Seasonal PETSCII art display |
+| **Christmas** | `christmas/` | 2026: bitmap tree, sprite snow and a SID carol medley, English and Italian (Claude Opus 5.5); 2025: PETSCII display |
 | **New Year** | `newyear/`, `newyear_petascii/` | New Year 2026 greetings, bitmap and PETSCII editions |
 
 ---
