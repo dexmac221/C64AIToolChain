@@ -86,7 +86,7 @@ A Ghosts 'n Goblins tribute on the ION RIFT engine: a smooth-scrolling graveyard
 ### 🌌 ION RIFT — *Claude Code (Fable 5)*
 
 <p align="center">
-  <img src="ionrift/ionrift_gameplay.png" alt="ION RIFT gameplay" width="480">
+  <img src="ionrift/ionrift_demo_readme.gif" alt="ION RIFT attract-mode demo" width="480">
 </p>
 
 A horizontally scrolling shoot-em-up built to go one step past Dreadline: pixel-smooth `$D016` scrolling at 50 fps, a two-interrupt raster split (steady HUD above a scrolling playfield), double-buffered screen RAM flipped in the IRQ, procedural multicolor terrain generated column by column, a unified `assetgen.py` tile+sprite pipeline, and a two-voice SID music engine with a dedicated sfx voice. Write-up: [articles/FABLE_BENCHMARK.md](articles/FABLE_BENCHMARK.md)
@@ -96,7 +96,7 @@ A horizontally scrolling shoot-em-up built to go one step past Dreadline: pixel-
 ### 💎 Boulder Rush — *Claude Code (Fable 5)*
 
 <p align="center">
-  <img src="boulderdash/demo_bot_playing.png" alt="Boulder Rush played by its autonomous bot" width="480">
+  <img src="boulderdash/boulderrush_demo.gif" alt="Boulder Rush played by its autonomous bot" width="480">
 </p>
 
 A Boulder Dash tribute with authentic cave physics: boulders and gems fall, roll off rounded objects, and are deadly only while falling. Custom charset, seeded procedural caves, SID sfx — and a new benchmark dimension: `demo_bot.py` plays the game autonomously, reading the cave from screen RAM through the VICE monitor, planning with weighted BFS, and steering through the edge-triggered agent input byte at `$033C`.
@@ -106,7 +106,7 @@ A Boulder Dash tribute with authentic cave physics: boulders and gems fall, roll
 ### 🚀 Dreadline — *OpenAI GPT-5.5*
 
 <p align="center">
-  <img src="screenshots/dreadline.png" alt="Dreadline Screenshot" width="480">
+  <img src="dreadline/dreadline_demo.gif" alt="Dreadline demo mode" width="480">
 </p>
 
 An original low-altitude attack game inspired by the feel of Uridium-style dreadnought runs, built as a mixed C and 6502 assembly project. Dreadline combines hardware sprites, generated multicolor sprite art, a bitmap-authored hi-res custom character deck, and an assembly row scroller to keep the background moving smoothly on a stock C64.
