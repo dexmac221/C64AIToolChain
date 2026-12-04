@@ -37,6 +37,9 @@ vice.log.*
 !ionrift/ionrift_multiplex.png
 !ghosts/ghosts_graveyard.png
 
+# Reviewable evidence from the Codex toolchain experiment
+!articles/codex-evidence/*-reload.png
+
 # Selected screenshots for the new game development diary
 !deep_signal/evidence/final/*.png
 !deep_signal/evidence/controls/*.png

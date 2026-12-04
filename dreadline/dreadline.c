@@ -62,6 +62,10 @@
 #define SHIP_MIN_Y 62
 #define SHIP_MAX_Y 218
 
+#define TITLE_DEMO_TIMEOUT_FRAMES 1200
+
+#define AGENT_INPUT (*(volatile unsigned char*)0x033C)
+
 static unsigned int ship_x;
 static unsigned char ship_y;
 static unsigned char shields;
@@ -422,7 +426,10 @@ static void fire_beam(void) {
 
 static void move_player_human(void) {
     unsigned char joy;
-    joy = joy_read(JOY_2);
+    joy = AGENT_INPUT;
+    if (joy == 0) {
+        joy = joy_read(JOY_2);
+    }
 
     if ((joy & JOY_LEFT_MASK) != 0 && ship_x > SHIP_MIN_X) {
         ship_x -= 2;
@@ -596,18 +603,18 @@ static void title_screen(void) {
     wait_count = 0;
     do {
         wait_frame();
-        if ((joy_read(JOY_2) & JOY_FIRE_MASK) != 0) {
+        if (((AGENT_INPUT | joy_read(JOY_2)) & JOY_FIRE_MASK) != 0) {
             demo_mode = 0;
             fire_detected = 1;
         }
         ++wait_count;
-        if (wait_count > 170) {
+        if (wait_count > TITLE_DEMO_TIMEOUT_FRAMES) {
             demo_mode = 1;
             fire_detected = 1;
         }
     } while (!fire_detected);
 
-    while ((joy_read(JOY_2) & JOY_FIRE_MASK) != 0) {
+    while (((AGENT_INPUT | joy_read(JOY_2)) & JOY_FIRE_MASK) != 0) {
         wait_frame();
     }
 }

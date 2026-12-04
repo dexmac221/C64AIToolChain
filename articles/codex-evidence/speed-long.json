@@ -1,0 +1,16 @@
+{
+  "game": "ironvein",
+  "elapsed_seconds": 10.020069540507393,
+  "cycles": 9926284,
+  "measured_speed_percent": 100.54729677973661,
+  "first": {
+    "time": 66108.711959885,
+    "cycles": 2751840,
+    "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;2eaa 20 00 c8 ed 2f 36 10100000 000 000    2751840\n(C:$2eaa) "
+  },
+  "last": {
+    "time": 66118.7320294255,
+    "cycles": 12678124,
+    "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;2fc5 00 00 02 ef 2f 36 00100000 000 004   12678124\n(C:$2fc5) "
+  }
+}

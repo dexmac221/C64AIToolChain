@@ -1,0 +1,114 @@
+{
+  "command": [
+    "x64",
+    "-default",
+    "-pal",
+    "+sound",
+    "+warp",
+    "+autostart-warp",
+    "-speed",
+    "100",
+    "-remotemonitor",
+    "-remotemonitoraddress",
+    "ip4://127.0.0.1:6521"
+  ],
+  "games": [
+    {
+      "game": "snake",
+      "prg": "/tmp/c64-analysis-4l18oo66/snake/snake.prg",
+      "bytes": 1239,
+      "settings": {
+        "resourceget \"Speed\"": "Speed=100\n(C:$08fa) ",
+        "resourceget \"AutostartWarp\"": "AutostartWarp=0\n(C:$08fa) ",
+        "warp": "Warp mode is off.\n(C:$08fa) "
+      },
+      "measured_speed_percent": 102.26,
+      "first": {
+        "time": 65996.277073723,
+        "cycles": 3164618,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;08fa ff 07 00 f1 2f 37 10100101 000 002    3164618\n(C:$08fa) "
+      },
+      "last": {
+        "time": 65998.286487965,
+        "cycles": 5189184,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;08f7 ff 15 00 ef 2f 37 10100101 000 000    5189184\n(C:$08f7) "
+      },
+      "screenshot": "/home/dexmac/work/cc65/projects/C64AIToolChain/articles/codex-evidence/snake-reload.png",
+      "screenshot_created": true
+    },
+    {
+      "game": "dreadline",
+      "prg": "/tmp/c64-analysis-4l18oo66/dreadline/dreadline.prg",
+      "bytes": 12841,
+      "settings": {
+        "resourceget \"Speed\"": "Speed=100\n(C:$0a37) ",
+        "resourceget \"AutostartWarp\"": "AutostartWarp=0\n(C:$0a37) ",
+        "warp": "Warp mode is off.\n(C:$0a37) "
+      },
+      "measured_speed_percent": 102.72,
+      "first": {
+        "time": 65998.756116798,
+        "cycles": 5778864,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;0a3d 01 01 00 e9 2f 36 00100010 000 000    5778864\n(C:$0a3d) "
+      },
+      "last": {
+        "time": 66000.776065267,
+        "cycles": 7823088,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;0a51 37 00 02 e9 2f 36 00100000 000 000    7823088\n(C:$0a51) "
+      },
+      "screenshot": "/home/dexmac/work/cc65/projects/C64AIToolChain/articles/codex-evidence/dreadline-reload.png",
+      "screenshot_created": true
+    },
+    {
+      "game": "ionrift",
+      "prg": "/tmp/c64-analysis-4l18oo66/ionrift/ionrift.prg",
+      "bytes": 32082,
+      "settings": {
+        "resourceget \"Speed\"": "Speed=100\n(C:$2db1) ",
+        "resourceget \"AutostartWarp\"": "AutostartWarp=0\n(C:$2db1) ",
+        "warp": "Warp mode is off.\n(C:$2db1) "
+      },
+      "measured_speed_percent": 102.28,
+      "first": {
+        "time": 66001.3806314845,
+        "cycles": 8412769,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;2aa2 01 00 01 e0 2f 36 00100000 000 001    8412769\n(C:$2aa2) "
+      },
+      "last": {
+        "time": 66003.389610427,
+        "cycles": 10437338,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;20cd 00 00 f9 e3 2f 36 00100010 000 002   10437338\n(C:$20cd) "
+      },
+      "screenshot": "/home/dexmac/work/cc65/projects/C64AIToolChain/articles/codex-evidence/ionrift-reload.png",
+      "screenshot_created": true
+    },
+    {
+      "game": "ironvein",
+      "prg": "/tmp/c64-analysis-4l18oo66/ironvein/ironvein.prg",
+      "bytes": 38913,
+      "settings": {
+        "resourceget \"Speed\"": "Speed=100\n(C:$08e5) ",
+        "resourceget \"AutostartWarp\"": "AutostartWarp=0\n(C:$08e5) ",
+        "warp": "Warp mode is off.\n(C:$08e5) "
+      },
+      "measured_speed_percent": 102.9,
+      "first": {
+        "time": 66004.0119797185,
+        "cycles": 11046676,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;2eff 0f 45 06 d9 2f 36 00100000 000 004   11046676\n(C:$2eff) "
+      },
+      "last": {
+        "time": 66006.02832282,
+        "cycles": 13090896,
+        "registers": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;2b9f ff 0b 06 df 2f 36 00100000 000 000   13090896\n(C:$2b9f) "
+      },
+      "screenshot": "/home/dexmac/work/cc65/projects/C64AIToolChain/articles/codex-evidence/ironvein-reload.png",
+      "screenshot_created": true
+    }
+  ],
+  "failures": [],
+  "after_paused_context": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;2ae6 00 0c 0a df 2f 36 00100010 000 000   13287456\n(C:$2ae6) ",
+  "after_error_cleanup": "  ADDR A  X  Y  SP 00 01 NV-BDIZC LIN CYC  STOPWATCH\n.;fd75 55 a9 1d fd 2f 37 00100101 000 001     353809\n(C:$fd75) ",
+  "network_errors": 0,
+  "log_bytes": 5620
+}

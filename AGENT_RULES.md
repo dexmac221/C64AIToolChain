@@ -89,16 +89,16 @@ Always remember these C64 limitations:
 
 ### Rule 5: Safe Memory Regions for Sprites
 
-When using cc65 C programs, use these safe memory regions:
+For a cc65 C program, reserve sprite/charset memory explicitly in its linker configuration. The following addresses are examples only: they are safe only if code, data, heap and stack do not overlap them.
 
 | Address | Block # | Use |
 |---------|---------|-----|
-| $3000 | 192 | Safe for sprite data |
-| $3040 | 193 | Safe for sprite data |
-| $3080 | 194 | Safe for sprite data |
-| $30C0 | 195 | Safe for sprite data |
+| $3000 | 192 | Sprite data if reserved |
+| $3040 | 193 | Sprite data if reserved |
+| $3080 | 194 | Sprite data if reserved |
+| $30C0 | 195 | Sprite data if reserved |
 
-**Avoid**: $0800-$2FFF (used by BASIC/C runtime)
+**Check the linker map**: code and data can extend beyond $3000. No absolute address is universally safe.
 
 ---
 
@@ -154,7 +154,7 @@ python3 reload_game.py path/to/program.prg
 
 ### 4. ai_toolchain.py - Legacy Analyzer
 
-**Purpose**: ASCII-art based screen analysis (deprecated in favor of vlm_look.py)
+**Purpose**: ASCII screen-RAM analysis for text and logic; complementary to VLM visual checks.
 
 ---
 
@@ -219,7 +219,7 @@ Connect to VICE monitor on port 6510:
 | Command | Description |
 |---------|-------------|
 | `load "file.prg" 0` | Load PRG file |
-| `g $0801` | Start execution at address |
+| `g $080D` | Start at a verified machine-code entrypoint (example only) |
 | `reset 0` | Soft reset |
 | `screenshot "file.png" 2` | Save PNG screenshot |
 | `x` | Exit/continue execution |
@@ -239,7 +239,7 @@ Connect to VICE monitor on port 6510:
 4. Sprite position off-screen: X must be 24-343, Y must be 50-249
 5. Memory conflict: Sprite data overwritten by program
 
-**Solution**: Use safe memory at $3000+ for sprite data
+**Solution**: Reserve aligned sprite memory in the linker configuration and verify the map.
 
 ### Issue: C program crashes
 
@@ -270,7 +270,7 @@ skip:
 2. Color RAM not set
 3. Character encoding mismatch
 
-**Solution**: Screen RAM is at $0400, Color RAM at $D800
+**Solution**: Default screen RAM is $0400; derive the active screen from the VIC bank and $D018 for custom layouts. Color RAM is $D800.
 
 ---
 
@@ -369,7 +369,7 @@ python3 ../vlm_look.py
 2. ❌ **Don't say "VLM is slow"** - Just wait for it silently
 3. ❌ **Don't assume** screen state without visual confirmation
 4. ❌ **Don't ignore** VLM-reported issues
-5. ❌ **Don't use memory below $3000** for sprite data in C programs
+5. ❌ **Don't place sprite data in unreserved memory**; verify the linker map
 6. ❌ **Don't forget** to wait for VICE to fully load before screenshot
 7. ❌ **Don't make multiple changes** before testing each one
 8. ❌ **Don't rush** - The visual feedback loop is what makes this work

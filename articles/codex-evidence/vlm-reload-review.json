@@ -1,0 +1,19 @@
+{
+  "prompt": "These four screenshots were taken after reloading C64 programs in VICE. In order: Snake, Dreadline, ION RIFT, IRON VEIN. For each image describe what is visibly present and report obvious corruption, blank screens or crash screens. Do not infer frame rate or motion from still images. Be concise and distinguish uncertainty.",
+  "response": {
+    "model": "gemma4:e4b-it-qat",
+    "created_at": "2026-09-05T06:25:02.935408017Z",
+    "message": {
+      "role": "assistant",
+      "content": "Here is a description of each screenshot:\n\n**Image 1 (Snake):**\n*   **Visibly Present:** A dark blue background with a single, small, white/light-colored object (resembling a snake or a single pixel entity) visible near the top center.\n*   **Corruption/Blank/Crash:** No obvious corruption, blank screen, or crash screen is visible.\n\n**Image 2 (Dreadline):**\n*   **Visibly Present:** A dark blue background containing white text. The text reads: \"DREADLINE\", \"ORIGINAL LOW ALTITUDE RAID\", \"SPRITE SHIP\", \"BEAM\", \"ENEMIES\", \"DESTROY CORES AND DODGE DRONES\", and \"FIRE\", \"WAIT\", \"PLAY\", \"AUTO\".\n*   **Corruption/Blank/Crash:** No obvious corruption, blank screen, or crash screen is visible.\n\n**Image 3 (ION RIFT):**\n*   **Visibly Present:** A dark blue background containing white text. The text reads: \"ION RIFT\", \"SCORE\", \"HIGH\", \"SHIELDS\", \"SPEED\", \"FIRE\", \"WAIT\", \"PLAY\", \"AUTO\".\n*   **Corruption/Blank/Crash:** No obvious corruption, blank screen, or crash screen is visible.\n\n**Image 4 (IRON VEIN):**\n*   **Visibly Present:** A dark background displaying a character sprite (a small, green, humanoid figure) standing on a textured ground area. White text is visible at the top left: \"IRON VEIN\", \"FIRE\", \"UP\", \"JUMP\", \"SCORE\", \"ENERGY\".\n*   **Corruption/Blank/Crash:** No obvious corruption, blank screen, or crash screen is visible."
+    },
+    "done": true,
+    "done_reason": "stop",
+    "total_duration": 17342579782,
+    "load_duration": 4499461965,
+    "prompt_eval_count": 275,
+    "prompt_eval_duration": 10569507000,
+    "eval_count": 365,
+    "eval_duration": 2264330000
+  }
+}

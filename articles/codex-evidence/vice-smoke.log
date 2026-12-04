@@ -1,0 +1,160 @@
+Detecting ISA HardSID boards.
+Could not open '/dev/port'.
+Cannot get permission to access $300.
+Detecting PCI HardSID boards.
+No PCI HardSID boards found.
+CART: detach main -1: type: -1 id: -1
+CART: unset cart config
+c64cartridge_reset changed: 1
+set_cartridge_type: -1
+ 
+*** VICE Version 3.7.1 ***
+ 
+Welcome to x64, the free portable C64 Emulator.
+ 
+Current VICE team members:
+Martin Pottendorfer, Marco van den Heuvel, Fabrizio Gennari, Groepaz, 
+Errol Smith, Ingo Korb, Olaf Seibert, Marcus Sutton, Kajtar Zsolt, AreaScout, 
+Bas Wassink, Michael C. Martin, Christopher Phillips, David Hogan, 
+Empathic Qubit, Roberto Muscedere, June Tate-Gans, Pablo Roldan.
+ 
+This is free software with ABSOLUTELY NO WARRANTY.
+See the "About VICE" command for more info.
+ 
+random seed was: 0x6a9bb568
+command line was: x64 -default -pal +sound +warp +autostart-warp -speed 100 -remotemonitor -remotemonitoraddress ip4://127.0.0.1:6521
+Loading system file `/usr/share/vice/C64/kernal-901227-03.bin'.
+Loading system file `/usr/share/vice/C64/basic-901226-01.bin'.
+Loading system file `/usr/share/vice/C64/chargen-901225-01.bin'.
+MPS-803: Error - Could not load MPS-803 charset 'mps803.bin'.
+Palette: Loading palette `/usr/share/vice/PRINTER/mps803.vpl'.
+Loading system file `/usr/share/vice/PRINTER/nl10.bin'.
+Palette: Loading palette `/usr/share/vice/PRINTER/nl10.vpl'.
+NL10: Printer driver initialized.
+Palette: Loading palette `/usr/share/vice/PRINTER/1520.vpl'.
+Loading system file `/usr/share/vice/DRIVES/dos1540-325302+3-01.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos1541-325302-01+901229-05.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos1541ii-251968-03.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos1570-315090-01.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos1571-310654-05.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos1581-318045-02.bin'.
+DriveROM: Error - 2000 ROM image not found. Hardware-level 2000 emulation is not available.
+DriveROM: Error - 4000 ROM image not found. Hardware-level 4000 emulation is not available.
+DriveROM: Error - CMDHD ROM image not found. Hardware-level CMDHD emulation is not available.
+Loading system file `/usr/share/vice/DRIVES/dos2031-901484-03+05.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos2040-901468-06+07.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos3040-901468-11-13.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos4040-901468-14-16.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos1001-901887+8-01.bin'.
+Loading system file `/usr/share/vice/DRIVES/dos9000-300516+7-revC.bin'.
+Drive: Finished loading ROM images.
+using GTK3 backend: OpenGL
+chip_name: VICII
+ screen_size: 384 x 312
+ first/lastline: 0 x 0
+ gfx_size: 320 x 200
+ gfx_position: 32 x 51
+ first/last displayed line: 16 x 287
+ extra offscreen border left/right: 104 x 16
+ screen_display_wh: 0.000000 x 0.000000
+ canvas_physical_wh: 0 x 0
+ scalexy: 2 x 2
+ sizexy: 1 x 1
+ rmode: 1
+ aspect ratio: 0.936508
+ hstretch: 0
+ vstretch: 0
+ initializing with width, height: 704 x 507
+GLX version: 1.4
+Getting matching framebuffer configs
+Found 22 matching FB configs.
+Obtained OpenGL 3.2 context
+	  Vendor: NVIDIA Corporation
+	Renderer: NVIDIA GeForce RTX 5070 Ti/PCIe/SSE2
+	 Version: 3.2.0 NVIDIA 595.84
+	  Legacy: no
+Direct GLX rendering context obtained
+Swap control support. glXSwapIntervalMESA: 0 glXSwapIntervalEXT: 1 glXSwapIntervalSGI: 1
+Loading vertex shader: /usr/share/vice/GLSL/viewport.vert
+Loading fragment shader: /usr/share/vice/GLSL/builtin.frag
+Loading vertex shader: /usr/share/vice/GLSL/viewport.vert
+Loading fragment shader: /usr/share/vice/GLSL/builtin-interlaced.frag
+Loading vertex shader: /usr/share/vice/GLSL/viewport.vert
+Loading fragment shader: /usr/share/vice/GLSL/bicubic.frag
+Loading vertex shader: /usr/share/vice/GLSL/viewport.vert
+Loading fragment shader: /usr/share/vice/GLSL/bicubic-interlaced.frag
+Created render thread 0
+Render thread initialised
+opening dynamic library libmp3lame.so failed!
+ERROR setting up dynamic lame lib!
+Sound: Available sound devices: pulse alsa dummy fs dump wav voc iff aiff mp3 soundmovie
+Joystick: Linux joystick interface initialization...
+Joystick: Warning - Cannot open joystick device `/dev/input/js0'.
+Joystick: Warning - Cannot open joystick device `/dev/input/js1'.
+Joystick: Warning - Cannot open joystick device `/dev/input/js2'.
+Joystick: Warning - Cannot open joystick device `/dev/input/js3'.
+Joystick: Warning - Cannot open joystick device `/dev/input/js4'.
+Joystick: Warning - Cannot open joystick device `/dev/input/js5'.
+Joystick: Warning - Cannot open joystick device `/dev/input/js6'.
+Joystick: Warning - Cannot open joystick device `/dev/input/js7'.
+GTK3MOUSE: Status changed: 0 (disabled)
+Loading keymap `/usr/share/vice/C64/gtk3_sym.vkm'.
+HOTKEYS: Hotkeys: Initializing.
+HOTKEYS: Hotkeys: Parsing C64 hotkeys file:
+HOTKEYS: Hotkeys: OK.
+Main CPU: starting at ($FFFC).
+Main CPU: RESET.
+Sync reset
+Unit 8: RESET.
+Increasing trap_func array size to 1 with 1 to run
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Sync reset
+Main CPU: RESET.
+Sync reset
+Unit 8: Skipping cycles.
+Increasing trap_func array size to 1 with 1 to run
+Sync reset
+Sync reset
+Sync reset

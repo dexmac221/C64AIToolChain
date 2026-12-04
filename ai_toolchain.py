@@ -365,12 +365,14 @@ def start_vice(project_dir, prg_file=None):
         prg_file = prg_files[0].name
     
     env = os.environ.copy()
-    for var in ['LD_LIBRARY_PATH', 'GTK_PATH', 'GIO_MODULE_DIR']:
+    for var in ['LD_LIBRARY_PATH', 'GTK_PATH', 'GIO_MODULE_DIR', 'GDK_PIXBUF_MODULE_FILE']:
         env.pop(var, None)
     
     try:
         subprocess.Popen(
-            ['x64', '-remotemonitor', prg_file],
+            ['x64', '+warp', '+autostart-warp', '-speed', '100',
+             '-remotemonitor', '-remotemonitoraddress', 'ip4://127.0.0.1:6510',
+             '-autostart', prg_file],
             cwd=project_dir,
             env=env,
             stdout=subprocess.DEVNULL,
@@ -383,35 +385,14 @@ def start_vice(project_dir, prg_file=None):
 
 
 def reload_program(project_dir, prg_file=None):
-    """Reload program in running VICE."""
-    if prg_file is None:
-        prg_files = list(Path(project_dir).glob('*.prg'))
-        if not prg_files:
-            return False
-        prg_file = prg_files[0].name
-    
-    prg_path = os.path.abspath(os.path.join(project_dir, prg_file))
-    
-    try:
-        # Simple approach: just send commands without waiting for full response
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(1.0)
-        sock.connect(('localhost', 6510))
-        
-        sock.sendall(b"reset 0\n")
-        time.sleep(1.0)
-        
-        sock.sendall(f'l "{prg_path}" 0\n'.encode())
-        time.sleep(0.5)
-        
-        sock.sendall(b"g 0810\n")
-        time.sleep(0.3)
-        
-        sock.close()
-        return True
-    except Exception as e:
-        print(f"Reload error: {e}")
+    """Use the same verified loader as the standalone reload command."""
+    from reload_game import reload_game, resolve_prg_path
+    path = (str(Path(project_dir) / prg_file) if prg_file
+            else resolve_prg_path(str(project_dir)))
+    if path is None:
+        print('Cannot resolve a unique PRG; specify its filename')
         return False
+    return reload_game(path)
 
 
 # =============================================================================

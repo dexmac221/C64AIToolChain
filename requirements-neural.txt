@@ -1,0 +1,3 @@
+# Optional local neural controller; Python 3.10+
+-r requirements.txt
+torch>=2.0
