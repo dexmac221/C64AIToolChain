@@ -42,24 +42,13 @@ A Turrican-II-class level-1 demo, built in about two hours (the day after Fable 
 
 ---
 
-### DEEP SIGNAL — OpenAI Codex
+### 📡 DEEP SIGNAL — *OpenAI Codex*
 
-Platform shooter originale C64 PAL, sviluppato da **OpenAI Codex** con direzione
-e feedback dell’utente: codice C/Assembly 6502, grafica e mappa originali.
-Scrolling nelle otto direzioni, tre ripetitori, quattro droni, checkpoint e demo
-che completa la missione. [Gioco e comandi](deep_signal/README.md) ·
-[Diario con errori e misure](deep_signal/DEVLOG.md) ·
-[Articolo per Medium: difficoltà e sviluppo](articles/DEEP_SIGNAL_MEDIUM_IT.md).
+<p align="center">
+  <img src="deep_signal/deep_signal.gif" alt="DEEP SIGNAL demo" width="480">
+</p>
 
-**Demo automatica:** premi F1 dalla schermata iniziale, oppure attendi circa
-dieci secondi. La demo salta, spara, collega i ripetitori e raggiunge l’uscita.
-Avvio: `./deep_signal/run_vice.sh`.
-
-<p align="center"><img src="deep_signal/deep_signal.gif" alt="DEEP SIGNAL demo" width="480"></p>
-
-Zero scadenze mancate nel percorso misurato; confronto a parità di condizioni
-con IRON VEIN ancora da svolgere. È un primo livello, non una valutazione
-comparativa conclusa.
+An original PAL platform shooter developed by **OpenAI Codex** with the human's direction and feedback: C and 6502 assembly, original graphics and map. Eight-way scrolling, three relays to link, four drones, checkpoints, and a demo that completes the mission by itself: press F1 on the title screen, or wait about ten seconds, and it jumps, shoots, links the relays and reaches the exit (`./deep_signal/run_vice.sh`). Zero missed frame deadlines on the measured route; a like-for-like comparison with IRON VEIN is still to be done, so this is a first level, not a finished comparison. [Game and controls](deep_signal/README.md) · [Diary with mistakes and measurements](deep_signal/DEVLOG.md) · [Article (Italian)](articles/DEEP_SIGNAL_MEDIUM_IT.md)
 
 ---
 
@@ -213,7 +202,7 @@ graph TD
     S2 -->|policy patch| S1
 ```
 
-Two loops, then. The **development loop** — edit, build, reload, look — is what every game here went through. The **play loop** is newer: a fast System 1 that watches the machine and drives the joystick byte, and a slow System 2 (an LLM) that is woken only when System 1 is surprised. The scrolling games add a third element that turned out to matter most: **the agent's own instruments** — cycle counters read through the monitor, frame-lost and frame-late counters, captures frozen with RAM read in the same session as the screenshot. Every hard problem in IRON VEIN was found by one of those, not by looking.
+Two loops, then. The **development loop** — edit, build, reload, look — is what every game here went through. The **play loop** is newer: a fast System 1 that watches the machine and drives the joystick byte, and a slow System 2 (an LLM) that is woken only when System 1 is surprised. The scrolling games add a third element that turned out to matter most: **the agent's own instruments** — cycle counters read through the monitor, frame-lost and frame-late counters, captures frozen with RAM read in the same session as the screenshot. Every hard problem in IRON VEIN was found by one of those, not by looking. The two newest projects showed their limit: the flicker on FULGOR's right edge and the dropped frames of the Christmas demo were both seen first by the human watching the screen, after the agent's own checks had passed.
 
 ## The Stack
 
@@ -222,11 +211,12 @@ Two loops, then. The **development loop** — edit, build, reload, look — is w
   - **Claude Sonnet 4.5 / 4.6** — Tetris v1, Frogger
   - **Claude Opus 4.5 / 4.6** (GitHub Copilot in VS Code) — Pong, Breakout, then the original METEOR STORM with its autonomous debugging including memory-layout fixes
   - **OpenAI GPT-5.5** — Dreadline (mixed C and assembly, the asset pipeline, the System 1 test bed) and Sky Miner
+  - **OpenAI Codex** — DEEP SIGNAL and a consolidation pass on the toolchain (regression tests, the monitor client), recorded in [CODEX_DIARY.md](CODEX_DIARY.md)
   - **Claude Fable 5** (Claude Code) — ION RIFT, GHOST KEEP, Boulder Rush and its bot, the asset tools
   - **Claude Fable 5.1** (Claude Code) — IRON VEIN, the profiling and filming tools
   - **Claude Fable 5.2** (Claude Code) — FULGOR and its screen-against-map checker
-  - **Claude Opus 5.5** (Claude Code) — the FULGOR articles and closing checks
-- **Agent harness**: Claude Code (terminal or VS Code extension) for the 2026 summer work; GitHub Copilot agent mode and Cursor earlier
+  - **Claude Opus 5.5** (Claude Code) — the Christmas 2026 demo, the FULGOR articles and closing checks
+- **Agent harness**: Claude Code (terminal or VS Code extension) since summer 2026, and OpenAI Codex; GitHub Copilot agent mode and Cursor earlier
 - **Compiler**: `cc65` (6502/6510 cross-compiler, C and assembly; `-Or` puts `register` pointers in zero page, which matters)
 - **Emulator**: `VICE` (`x64`, tested with 3.7.1) in remote monitor mode on port 6510
 - **VLM**: Ollama with a local vision model — `gemma4:12b-it-qat` at the time of writing (`qwen3-vl` and its cloud variant are retired; pass `-m` or set `OLLAMA_MODEL`). Its reading of C64 text is unreliable, so the agent cross-checks against screen RAM.
@@ -250,6 +240,8 @@ cd C64AIToolChain
 sudo apt install cc65 vice python3 ffmpeg
 pip install -r requirements.txt
 ```
+
+The Debian/Ubuntu `vice` package is built without the C64 ROMs (it is a `+dfsg` package in `contrib`), so VICE will not start a C64 until they are added: copy `kernal`, `basic` and `chargen` from the `data/C64` folder of the [VICE source release](https://vice-emu.sourceforge.io/) into `/usr/share/vice/C64`.
 
 ### Quick Start — Play a Game
 
@@ -395,6 +387,7 @@ Capture screenshots from VICE via the remote monitor. Supports multiple formats.
 
 *   [Claude Fable 5.2 vs. the Commodore 64: We Have a Real Winner](articles/FULGOR_TOWARDS_AI.md) — FULGOR
 *   [Claude Fable 5.2 contro il Commodore 64: abbiamo un vero vincitore](articles/FULGOR_MEDIUM_IT.md) — FULGOR, Italian
+*   [Un gioco per C64 scritto da Codex: le difficoltà dietro DEEP SIGNAL](articles/DEEP_SIGNAL_MEDIUM_IT.md) — DEEP SIGNAL, Italian
 *   [IRON VEIN: an 8-way scroller on the C64, built by an agent that had to measure everything](articles/IRONVEIN_8WAY.md)
 *   [System 1 for C64 Games: a fast reflex layer that teaches the agent what the game means](articles/SYSTEM1_GAME_UNDERSTANDING.md)
 *   [Fable benchmark: ION RIFT and the scrolling engine](articles/FABLE_BENCHMARK.md)
@@ -402,6 +395,34 @@ Capture screenshots from VICE via the remote monitor. Supports multiple formats.
 *   [The Commodore 64 Constraint: Why Gemini 3 is the First AI to Beat the Tetris Test](https://medium.com/@gianlucabailo/the-commodore-64-constraint-why-gemini-3-is-the-first-ai-to-beat-the-tetris-test-6db84609ae15)
 *   [I Made Claude and Gemini Write Tetris for a 1982 Computer](https://medium.com/@gianlucabailo/i-made-claude-and-gemini-write-tetris-for-a-1982-computer-cc5c85936f8d)
 *   [Claude 4.6 and the Commodore 64: When an LLM Writes, Builds, and Playtests Its Own Game](https://medium.com/ai-advances/claude-4-6-and-the-commodore-64-when-an-llm-writes-builds-and-playtests-its-own-game-bdeb9dca3c74)
+
+## Toolchain regression checks and development diary
+
+Python tooling requires Python 3.10+. Run the standard-library regression suite:
+
+```bash
+python3 -B -m unittest discover -s tests -v
+```
+
+The optional neural controller additionally needs `pip install -r requirements-neural.txt`.
+For an opt-in live check, `python3 -B tests/vice_smoke.py` launches its own VICE
+on port 6521, verifies four PRGs, measures emulated cycles against wall time,
+captures screenshots, and stops that instance. It requires VICE, its ROMs and
+a graphical display. Results go to `articles/codex-evidence/`.
+
+The shared monitor client requires a context for paused transactions. It never
+closes a live paused monitor connection without first leaving the monitor; this
+avoids an error loop reproduced with VICE 3.7.1. One-shot controller captures and
+stop-mode interrupts resume VICE on process exit; inspect the saved capture.
+
+Policy files are validated and published atomically. The running heuristic
+controller adopts valid edits on its next sample and retains the last valid
+policy on malformed edits. Memory-backed input is cleared when control ends.
+
+[Codex development diary](CODEX_DIARY.md) records the changes, the monitor
+regression introduced during this work, its fix, and the planned from-scratch
+game experiment. [Recorded live results](articles/codex-evidence/vice-smoke.json)
+are smoke checks, not gameplay or frame-rate certification.
 
 ## License
 MIT
