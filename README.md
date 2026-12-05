@@ -32,6 +32,16 @@ A Christmas card for a PAL Commodore 64: a multicolour bitmap tree drawn by a pr
 
 ---
 
+### 🏺 NOBODY — *Claude Code (Opus 5.5)*
+
+<p align="center">
+  <img src="nobody/nobody_demo.gif" alt="NOBODY starting in x128: the title picture drawing on the 40-column screen, the text and the chapter menu on the 80-column screen">
+</p>
+
+An illustrated text adventure for the Commodore 128 that uses both of its screens at once: neon line pictures drawn line by line on the 40-column VIC-II screen (left in the GIF), and the story and the parser on the 80-column VDC screen (right). It is a cyberpunk retelling of the *Odyssey* in six chapters, from the fall of Troy to the bed built on an olive stump on Ithaca; Homer is public domain, and every line of the text is new. The program is a generic adventure engine in C (cc65) that loads one chapter at a time into bank 1 from a double-sided `.d71`, so the chapters can be played in any order; the stories are written in a small Python DSL. Each chapter is played first in a Python copy of the engine (`nbsim.py`), then once in x128. The human proposed the idea and the title and asked for the chapter-loading engine; the drawing speed reminded them of *The Hobbit*, and they said to keep it. [Game, engine and chapters](nobody/README.md) · [Walkthrough, in Italian](nobody/SOLUZIONE.md)
+
+---
+
 ### ⚡ FULGOR — *Claude Code (Fable 5.2)*
 
 <p align="center">

@@ -5,6 +5,13 @@ its screens at once:
 - **40 columns (VIC-II):** neon line pictures;
 - **80 columns (VDC):** the story and the command line, on the hero's terminal.
 
+<p align="center">
+  <img src="nobody_demo.gif" alt="NOBODY starting in x128: the title picture drawing on the 40-column screen, then the first room; the title text, the chapter menu and the story on the 80-column screen">
+</p>
+
+*Starting up in x128: the 40-column screen on the left, the 80-column screen
+on the right.*
+
 It is a cyberpunk retelling of the *Odyssey*. Homer is public domain; every
 line of text here is new.
 
@@ -62,7 +69,7 @@ Other commands:
 | `ep1.py` ... `ep6.py` | NOBODY's chapters, one module each |
 | `nobodygen.py` | builds `disk/menu` and `disk/chN` from a story module, and a PNG preview of every picture |
 | `nbsim.py` | plays a chapter in Python with the engine's rules, to test it without the emulator |
-| `vicshot.py`, `play.py` | testing in x128 (see below) |
+| `vicshot.py`, `play.py`, `dualgif.py` | testing and filming in x128 (see below) |
 
 ### Memory (bank 0)
 
@@ -255,6 +262,15 @@ The tools:
 - `play.py PORT PREFIX "cmd|cmd" "cmd|..."` types commands through `keybuf`
   and takes a VDC screenshot after each group. `@N` waits N seconds, for
   example after a chapter loads.
+- `dualgif.py` films both screens into one GIF, side by side, each at its
+  own resolution (the GIF above):
+  - `dualgif.py capture PORT DIR --seconds 52 --at '14:keybuf \x0d'` takes a
+    VDC screenshot and saves the VIC-II memory with `bsave` every 0.25 s of
+    the C128's time, and types at the given times;
+  - `dualgif.py build DIR OUT.gif --to 88 --skip 64` draws the VIC-II
+    picture again, merges the frames where only the cursor blinked, and
+    leaves out the ones taken while a file was loading (the monitor then
+    sees another memory bank).
 - `x128 +drive8truedrive -virtualdev8` loads files instantly, which helps
   when testing. Warp mode doesn't work for this: autostart fails, and the VDC
   window is not drawn.
