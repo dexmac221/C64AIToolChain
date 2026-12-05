@@ -21,7 +21,7 @@ import random
 from art import ellipse, dots, neon_text, text_width, persp
 from nb import (Pic, BLACK, BLUE, LBLUE, WHITE, CYAN, ORANGE, PURPLE, PINK, YELLOW, LGREY,
                 W_DIR, In, Here, Carry, NotCarry, Flag, NoFlag, CntEq,
-                Msg, Goto, Put, Set, Clr, Inc, Score, Die, Win, ShowPic, RoomPic)
+                Msg, Goto, Put, Set, Clr, Inc, Score, Die, Episode, ShowPic, RoomPic)
 
 EP = 5
 SX = 0.62                       # fat pixels: x scale for anything round
@@ -1095,14 +1095,14 @@ def define(W):
     R(EP, "TURN", when=[CntEq("sea", 10), Flag("deaf")],
       do=[Msg("{p}The reef goes down behind you into the dark. You take everyone off mute, and "
               "the men start talking again, about home."),
-          Win("{p}{hi}End of Episode V.{lo} Ithaca is still being written.")])
+          Msg("{p}{hi}End of Episode V.{lo}"), Episode(6)])
     R(EP, "TURN", when=[CntEq("sea", 10)],
       do=[Msg("{p}Slowly the song goes thin, and then it's behind you, and then it's gone, and "
               "there's only the hiss of the sea. Eurylochus unlocks your hands. The men take "
               "their implants off mute one by one, and look at you, and don't ask.{p}"
               "Behind you the reef goes down into the dark, with the wrecks of everyone who ever "
               "listened. Nobody ever sailed past the Sirens, they say. Well: Nobody just did."),
-          Score(5), Win("{p}{hi}End of Episode V.{lo} Ithaca is still being written.")])
+          Score(5), Msg("{p}{hi}End of Episode V.{lo}"), Episode(6)])
     R(EP, "listen", when=[In(sea), Flag("selfmute")], do=[Msg("Nothing. Snow.")])
     R(EP, "listen", when=[In(sea), CntEq("sea", 8)], do=[Msg("You can't stop.")])
     R(EP, "listen", when=[In(sea), CntEq("sea", 9)], do=[Msg("You can't stop.")])

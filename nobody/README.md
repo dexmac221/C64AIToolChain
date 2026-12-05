@@ -8,9 +8,8 @@ its screens at once:
 It is a cyberpunk retelling of the *Odyssey*. Homer is public domain; every
 line of text here is new.
 
-**Status:** chapters I to V can be played from start to end: *Troy*, *The
-Lotus Den*, *The Cyclops*, *Circe* and *The Archive*. Chapter VI is planned
-below.
+**Status:** all six chapters can be played from start to end: *Troy*, *The
+Lotus Den*, *The Cyclops*, *Circe*, *The Archive* and *Ithaca*.
 [SOLUZIONE.md](SOLUZIONE.md) is the walkthrough, in Italian.
 
 The program is a **generic adventure engine**: it knows nothing about the
@@ -60,7 +59,7 @@ Other commands:
 | `msg.h` | the ids of the engine's messages, the same for every adventure (generated) |
 | `nb.py` | the authoring library: text compression, pictures, the world DSL, the file format |
 | `story.py` | NOBODY: the chapter list, title, menu, engine messages, shared verbs |
-| `ep1.py` ... `ep5.py` | NOBODY's chapters, one module each |
+| `ep1.py` ... `ep6.py` | NOBODY's chapters, one module each |
 | `nobodygen.py` | builds `disk/menu` and `disk/chN` from a story module, and a PNG preview of every picture |
 | `nbsim.py` | plays a chapter in Python with the engine's rules, to test it without the emulator |
 | `vicshot.py`, `play.py` | testing in x128 (see below) |
@@ -103,7 +102,8 @@ the fixed ids of `msg.h`, so each adventure can word them its own way.
 chapter if you have moved to another one since.
 
 The game is on a `.d71`, the double-sided 1571 format: after chapter IV a
-`.d64` had only 83 blocks left. With chapter V there are 599 blocks free.
+`.d64` had only 83 blocks left. With all six chapters there are 462 blocks
+free.
 
 ### Pictures
 
@@ -144,7 +144,7 @@ wide as it is tall: shapes are drawn with x scaled down.
 ## Writing an adventure
 
 The engine and `nb.py` are generic; NOBODY is `story.py` plus `ep1.py` to
-`ep5.py`. Another adventure needs:
+`ep6.py`. Another adventure needs:
 1. **A story module**, like `story.py`, with:
    - `CHAPTERS`: a list of (number, name, module, start room);
    - `menu(W)`: calls `W.engine_texts(...)`, adds the title picture, then
@@ -219,11 +219,23 @@ objects, 4 KB of vocabulary, about 4 KB of rules, and a 62 KB file.
    - Then the Sirens' broadcast, in this order: tell your men what to do
      when you beg, mute their implants, and lock your own hands to the
      console.
-6. **Ithaca:** home, disguised as nobody.
-   - **The suitors** are corporations bidding for the data haven. Penelope
-     re-encrypts the vault every night so they can never close the deal.
-   - **The bow** is an old 8-bit machine that only you can boot.
-   - **The last test** is a secret only she and you know.
+6. **Ithaca:** done. Home, alone and late, disguised as nobody.
+   - **PALLAS** appears in person for once, and gives you a beggar's face:
+     every camera on the island works for the suitors.
+   - **The suitors** are a hundred and eight corporations bidding for the
+     data haven. For three years Penelope has migrated it to the winner by
+     day and unpicked the migration by night.
+   - **Eumaeus**, the old sysadmin who keeps your backups, has kept one
+     thing more: the power brick of your old machine. Tell Telemachus who
+     you are, and he takes the suitors' drones out of the house network.
+   - **Eurycleia** washes the beggar's feet and knows the scar: stop her
+     mouth before she cries your name.
+   - **The bow** is an old 8-bit machine that nobody else can even switch
+     on: string it with the brick, boot it (`READY.`), and send a signal
+     through twelve axes in a row. Then Antinous. The suitors leave as
+     nobodies: the bow's master key deletes every name they signed with.
+   - **The last test** is the bed, built on the stump of a living olive
+     tree. Nobody can move it.
 
 ## Testing in x128
 

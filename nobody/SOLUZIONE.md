@@ -4,7 +4,7 @@ I comandi vanno scritti come sono, in inglese.
 
 Dopo il titolo c'è il menu dei capitoli:
 - scrivi il numero e RETURN, oppure solo RETURN per cominciare dal primo;
-- ogni capitolo si può giocare da solo, già con gli oggetti che gli servono (dal II in poi hai il deck e il respiratore).
+- ogni capitolo si può giocare da solo, già con gli oggetti che gli servono (dal II in poi hai il deck, e fino al V anche il respiratore).
 
 Alla fine di un episodio il gioco passa da solo al successivo:
 1. RETURN per chiudere l'episodio;
@@ -358,6 +358,78 @@ Con `mute me` silenzi anche te stesso: passi senza sentire niente, senza legarti
 - Allo schermo dell'ingresso: `say elpenor`, `say achilles`.
 - Negli scaffali, dopo la profezia: `talk to agamemnon` (un consiglio per Itaca), `talk to achilles`, `talk to ajax`.
 - `talk to pallas`.
+
+---
+
+## Episodio VI: Ithaca
+
+A casa, da solo, tardi, su una nave altrui, come aveva detto Tiresia. In casa tua centootto pretendenti, i rappresentanti delle corporation che vogliono il data haven di Itaca, mangiano le tue mandrie e fanno offerte per tua moglie. È l'ultimo episodio.
+
+### La via più corta (22 comandi)
+
+```
+look
+talk to pallas
+hide gifts
+n
+eat
+tell telemachus who i am
+take brick
+n
+n
+attack irus
+u
+talk to penelope
+wait
+hush her
+d
+ask for the bow
+string bow
+switch on bow
+shoot through axes
+shoot antinous
+wait
+nobody can move the bed
+```
+
+### Passo per passo
+
+| # | Comando | Dove sei | Cosa succede |
+|---|---|---|---|
+| 1 | `look` | A Cove in the Fog | Accanto a te c'è PALLAS in persona, per la prima volta: un giovane pastore fatto di luce. |
+| 2 | `talk to pallas` | Cove | Ti dà la faccia di un vecchio mendicante: le telecamere dell'isola lavorano per i pretendenti. Vanno bene anche `yes`, `disguise me`. |
+| 3 | `hide gifts` | Cove | Facoltativo, 5 punti: nascondi nella grotta i doni dei Feaci. |
+| 4 | `n` | → Eumaeus's Hut | Eumeo, il vecchio sistemista che custodisce i tuoi backup, sfama il mendicante. Sullo scaffale tiene il **mattone**: l'alimentatore della tua vecchia macchina, l'"arco". |
+| 5 | `eat` | Hut | Arriva Telemaco; Eumeo va giù ad avvisare Penelope. |
+| 6 | `tell telemachus who i am` | Hut | Ti fai riconoscere. Gli dici di togliere dalla rete di casa i droni dei pretendenti stanotte, e di non dirlo a nessuno. Vanno bene anche `talk to telemachus`, `reveal myself`. |
+| 7 | `take brick` | Hut | Ora che Eumeo è uscito puoi prenderlo. Senza, l'arco non si accende. |
+| 8 | `n` | → The Gate of Your House | Argo, il vecchio cane robot sul mucchio di rottami, riconosce il tuo passo e si spegne. |
+| 9 | `n` | → The Hall | Antinoo ti tira uno sgabello; una serva ti dice che Penelope vuole vedere il mendicante. |
+| 10 | `attack irus` | Hall | Facoltativo, 5 punti: il mendicante della sala ti sfida, e lo stendi con un colpo solo. |
+| 11 | `u` | → Penelope's Room | Penelope al suo telaio di luce. |
+| 12 | `talk to penelope` | Room | Il racconto del mendicante, e la tela dell'haven che lei disfa ogni notte. Chiama Euriclea a lavarti i piedi. |
+| 13 | `wait` | Room | Euriclea vede la cicatrice e sta per gridare il tuo nome. |
+| 14 | `hush her` | Room | Subito. Vanno bene anche `cover her mouth`, `talk to eurycleia`. Penelope annuncia la gara dell'arco per domani. |
+| 15 | `d` | → The Hall | È mattina. I pretendenti provano l'arco, cioè la vecchia macchina, e nessuno riesce nemmeno ad accenderlo. |
+| 16 | `ask for the bow` | Hall | Ti ridono dietro, ma Penelope e Telemaco insistono. Va bene anche `take bow`. |
+| 17 | `string bow` | Hall | Il mattone nella presa dietro. Vanno bene anche `put brick in bow`, `use bow`. |
+| 18 | `switch on bow` | Hall | Schermo blu, bordo azzurro: READY. Vanno bene anche `turn on bow`, `boot bow`. |
+| 19 | `shoot through axes` | Hall | Il segnale passa per i dodici anelli. Va bene anche `fire`. |
+| 20 | `shoot antinous` | Hall | Subito. I droni sono morti, perché Telemaco li ha staccati. Cancelli i loro conti, i loro nomi: scappano come nessuno. Vanno bene anche `attack suitors`, `kill antinous`. |
+| 21 | `wait` | Hall | Scende Penelope, ma non ci crede: dice a Euriclea di spostare fuori il letto. |
+| 22 | `nobody can move the bed` | Hall | Il letto è costruito sul tronco di un ulivo vivo: nessuno può spostarlo. Vanno bene anche `olive tree`, `tell her about the bed`, `move bed`. Fine di NOBODY. |
+
+### Morti da provare
+
+- Non chiudere la bocca a Euriclea: grida il tuo nome a tutta la casa.
+- Dopo i dodici anelli, aspettare: i pretendenti ti saltano addosso tutti insieme.
+- Arrivare alla gara senza esserti fatto riconoscere da Telemaco: i droni rispondono ancora ai pretendenti.
+
+### Cose da provare
+
+- Nella stanza accanto a quella di Penelope (`e`): `x bed`. È l'unico indizio per la prova finale, insieme al canto delle Sirene nel V.
+- `talk to antinous` o `talk to suitors`: chiedono chi sei.
+- `attack antinous` prima della gara: PALLAS ti ferma.
 
 ---
 
