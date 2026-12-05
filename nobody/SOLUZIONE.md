@@ -281,9 +281,89 @@ sail
 
 ---
 
+## Episodio V: The Archive
+
+Oltre l'ultimo cavo, dove il mare diventa scuro, c'è l'Archivio: lo storage a freddo delle menti dei morti. Circe ti ha mandato a interrogare Tiresia e ti ha dato due celle di energia, "il montone e la pecora", da versare nella fossa per richiamare i morti.
+
+### La via più corta (19 comandi, poi 6 volte `wait`)
+
+```
+take cells
+out
+nobody
+n
+type elpenor
+n
+pour cells
+use deck
+wait
+let tiresias drink
+let mother drink
+hug mother
+s
+s
+s
+sail
+talk to men
+mute men
+lock hands
+wait  (6 volte)
+```
+
+### Passo per passo
+
+| # | Comando | Dove sei | Cosa succede |
+|---|---|---|---|
+| 1 | `take cells` | Under the Archive | Prendi le due celle nere di Circe da sotto il telone. |
+| 2 | `out` | → The Door of the Archive | Il molo di ghiaccio. Lo schermo accanto alla porta chiede: NAME OF THE DECEASED? |
+| 3 | `nobody` | Door | Nessuno non è in nessun archivio, quindi Nessuno entra. Vanno bene anche `say nobody`, `type nobody`. Con `odysseus` ti risponde che i vivi non possono entrare. |
+| 4 | `n` | → The Intake | Elpenore, una sagoma nella brina: il programma di Circe l'ha fatto archiviare con un numero, SWINE-0020, e ogni notte qualcosa spazza via quello che non ha nome. Ti chiede di ridargli il suo nome. |
+| 5 | `type elpenor` | Intake | Scrivi il suo nome nell'indice. Vanno bene anche `write elpenor`, `give name to elpenor`, `use terminal`. Elpenore ti dice che anche tua madre è qui. |
+| 6 | `n` | → The Stacks | Gli scaffali dello storage, una lucina blu per ogni mente, e la fossa dei cavi nel pavimento. |
+| 7 | `pour cells` | Stacks | Il calore delle celle scende nei cavi, e i morti si svegliano e vengono a berlo. Vanno bene anche `put cells in trench`, `use cells`, `drop cells`. |
+| 8 | `use deck` | Stacks | Subito: un firewall con una regola sola, TIRESIAS ONLY. Vanno bene anche `hack trench`, `guard trench`. In prima fila c'è tua madre. |
+| 9 | `wait` | Stacks | Arriva Tiresia. Tua madre no: nessuno beve prima di lui. |
+| 10 | `let tiresias drink` | Stacks | La profezia: le Sirene (e come passarle), l'isola del Sole, i pretendenti, il remo, cioè il deck, da portare nell'entroterra. Va bene anche `talk to tiresias`. |
+| 11 | `let mother drink` | Stacks | Facoltativo, 5 punti. Ora ti riconosce: è morta di nostalgia, e ti racconta di Penelope, Telemaco e Laerte. |
+| 12 | `hug mother` | Stacks | Facoltativo: tre volte ti passa tra le braccia. |
+| 13-15 | `s`, `s`, `s` | → Under the Archive | Esci finché il custode non arriva. |
+| 16 | `sail` | → The Bridge | Il mare a sud, piatto come vetro. Ora contano l'ordine e il tempo. |
+| 17 | `talk to men` | Bridge | Prima che diventino sordi: "qualunque cosa io dica, stringete le maniglie". |
+| 18 | `mute men` | Bridge | Silenzi gli impianti dell'equipaggio dal pannello delle comunicazioni. Va bene anche `hack console`. |
+| 19 | `lock hands` | Bridge | Per ultime, le mani nelle maniglie d'acciaio. Vanno bene anche `tie me to the mast`, `lock me to console`. |
+| 20-25 | `wait` | Bridge | Il reef, il segnale, il canto delle Sirene, tu che implori, gli uomini che stringono. Fine dell'episodio V. |
+
+### Il finale tranquillo
+
+Con `mute me` silenzi anche te stesso: passi senza sentire niente, senza legarti e senza avvertire gli uomini. Ma non saprai mai cosa cantavano, e fa 25 punti in meno.
+
+### Morti da provare
+
+- Dopo `pour cells` non alzare il firewall: dopo due mosse i morti bevono tutto, poi vengono da te.
+- Far bere tua madre prima di Tiresia (`let mother drink`).
+- Uscire dall'Archivio con le chiavi del tesoro di Troia (`take keys`): Circe aveva detto di non prendere niente.
+- Restare negli scaffali dopo la profezia: arriva il custode.
+- Davanti alle Sirene:
+  - uomini non silenziati: virano tutti verso il reef;
+  - mani libere: viri tu;
+  - uomini silenziati prima di avergli parlato: non sanno cosa vuoi, e quando implori Euriloco ti libera.
+
+### Rimediare agli errori sul ponte
+
+- **Mani bloccate troppo presto:** non arrivi più al deck. Chiedi la chiave a Euriloco (`ask eurylochus for the key`).
+- **Uomini silenziati troppo presto:** non ti sentono più. Usa `unmute men`, poi parla, poi di nuovo `mute men`.
+
+### Cose da provare
+
+- Allo schermo dell'ingresso: `say elpenor`, `say achilles`.
+- Negli scaffali, dopo la profezia: `talk to agamemnon` (un consiglio per Itaca), `talk to achilles`, `talk to ajax`.
+- `talk to pallas`.
+
+---
+
 ## Comandi utili
 
-- `hint` (o `help`): PALLAS ti suggerisce il prossimo passo, in base a dove sei e a cosa hai fatto.
+- `hint` (o `help`): PALLAS ti suggerisce il prossimo passo, in base a dove sei e a cosa hai fatto. Chiedere un suggerimento non fa passare il tempo.
 - `x <cosa>`: esamina.
 - `i`: l'inventario.
 - `l`: rivedi la stanza.

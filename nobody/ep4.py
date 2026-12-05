@@ -20,7 +20,7 @@ import random
 from art import ellipse, dots, neon_text, text_width
 from nb import (Pic, BLACK, BLUE, GREEN, LGREEN, WHITE, LGREY, ORANGE, BROWN, PINK, PURPLE,
                 In, Here, Carry, NotCarry, Flag, NoFlag, CntEq,
-                Msg, Goto, Put, Set, Inc, Score, Die, Win, ShowPic, RoomPic)
+                Msg, Goto, Put, Set, Inc, Score, Die, Episode, ShowPic, RoomPic)
 
 EP = 4
 SX = 0.62                       # fat pixels: x scale for anything round
@@ -521,8 +521,7 @@ def define(W):
                   "told you the way: north, past the last of the cables, to where the sea "
                   "goes dark and the Archive keeps the dead.{p}"
                   "Nobody talks. Somewhere ahead, in the cold, Elpenor is waiting for you."),
-              Win("{p}{hi}End of Episode IV.{lo} The Archive and Ithaca are still being "
-                  "written.")])
+              Msg("{p}{hi}End of Episode IV.{lo}"), Episode(5)])
 
     # --- the wood: the courier, the chip, the vines
     R(EP, "TURN", when=[In(wood_r), NoFlag("met")],

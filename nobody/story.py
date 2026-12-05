@@ -10,6 +10,7 @@ CHAPTERS = [
     (2, "II. The Lotus Den", "ep2", "aboard"),
     (3, "III. The Cyclops", "ep3", "aboard"),
     (4, "IV. Circe", "ep4", "shore"),
+    (5, "V. The Archive", "ep5", "aboard"),
 ]
 
 TITLE_TEXT = (

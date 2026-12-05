@@ -605,7 +605,7 @@ void engine_run(void)
         fresh = 0;
         if (!run_rules(verb, 0))
             took = builtin();
-        if (took && !st.dead && !st.won && !fresh) {
+        if (took && !st.dead && !st.won && !fresh && verb != V_HINT) {   /* hints are free */
             ++st.turns;
             n1 = n2 = 0;
             run_rules(V_TURN, 1);

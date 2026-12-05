@@ -201,7 +201,7 @@ class Sim:
         took = True
         if not self.run_rules(verb, n1, n2, False):
             took = self.builtin(verb, n1)
-        if took and not self.dead and not self.won:
+        if took and not self.dead and not self.won and verb != nb.V_HINT:
             self.turns += 1
             self.run_rules(nb.V_TURN, 0, 0, True)
 

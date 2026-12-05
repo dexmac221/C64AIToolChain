@@ -8,8 +8,8 @@ its screens at once:
 It is a cyberpunk retelling of the *Odyssey*. Homer is public domain; every
 line of text here is new.
 
-**Status:** chapters I, *Troy*, II, *The Lotus Den*, III, *The Cyclops*, and
-IV, *Circe*, can be played from start to end. Chapters V and VI are planned
+**Status:** chapters I to V can be played from start to end: *Troy*, *The
+Lotus Den*, *The Cyclops*, *Circe* and *The Archive*. Chapter VI is planned
 below.
 [SOLUZIONE.md](SOLUZIONE.md) is the walkthrough, in Italian.
 
@@ -22,12 +22,13 @@ story. The story is in data files on the disk, one per chapter, so:
 
 ## Playing it
 
-- **In VICE:** run `x128 -autostart nobody.d64`. x128 opens two windows, one
-  per screen, and typing works with either window focused.
+- **In VICE:** run `x128 -drive8type 1571 -autostart nobody.d71`. x128 opens
+  two windows, one per screen, and typing works with either window focused.
 - **On a real C128:**
-  1. Copy `nobody.d64` to a disk, or put it on an SD2IEC. The game loads
-     its data files (`menu`, `ch1`, `ch2`...) from device 8 as it needs
-     them. A 1571 in C128 mode loads them fastest.
+  1. Write `nobody.d71` to a double-sided disk for a 1571, or put it on an
+     SD2IEC. A 1541 reads only one side, and the chapters no longer fit on one.
+     The game loads its data files (`menu`, `ch1`, `ch2`...) from device 8
+     as it needs them.
   2. Type `RUN"NOBODY"`.
   3. Connect two monitors: composite or S-Video for the 40-column screen,
      RGBI for the 80-column one.
@@ -59,7 +60,7 @@ Other commands:
 | `msg.h` | the ids of the engine's messages, the same for every adventure (generated) |
 | `nb.py` | the authoring library: text compression, pictures, the world DSL, the file format |
 | `story.py` | NOBODY: the chapter list, title, menu, engine messages, shared verbs |
-| `ep1.py` ... `ep4.py` | NOBODY's chapters, one module each |
+| `ep1.py` ... `ep5.py` | NOBODY's chapters, one module each |
 | `nobodygen.py` | builds `disk/menu` and `disk/chN` from a story module, and a PNG preview of every picture |
 | `nbsim.py` | plays a chapter in Python with the engine's rules, to test it without the emulator |
 | `vicshot.py`, `play.py` | testing in x128 (see below) |
@@ -101,8 +102,8 @@ the fixed ids of `msg.h`, so each adventure can word them its own way.
 `save` keeps a snapshot in memory, chapter included: `restore` reloads that
 chapter if you have moved to another one since.
 
-The `.d64` is nearly full: 83 blocks are left after chapter IV. Chapters V
-and VI will need a `.d71`, the double-sided 1571 format.
+The game is on a `.d71`, the double-sided 1571 format: after chapter IV a
+`.d64` had only 83 blocks left. With chapter V there are 599 blocks free.
 
 ### Pictures
 
@@ -130,7 +131,8 @@ wide as it is tall: shapes are drawn with x scaled down.
   shared ones; the first rule whose conditions hold runs. Rules on the `TURN`
   pseudo-verb run after every move. When no rule matches, the built-in verbs
   take over: go, look, inventory, examine, take, drop, wait, save, restore,
-  restart, hint and menu. The action `Episode(n)` ends the chapter and loads
+  restart, hint and menu. `hint` never takes a turn, even when the chapter
+  answers it with its own rules, so asking doesn't move the timers on. The action `Episode(n)` ends the chapter and loads
   chapter n.
 - **Commands without a verb:** a line that starts with a noun, such as
   `nobody`, runs the rules of the `NOUN` pseudo-verb. If none matches, the
@@ -142,7 +144,7 @@ wide as it is tall: shapes are drawn with x scaled down.
 ## Writing an adventure
 
 The engine and `nb.py` are generic; NOBODY is `story.py` plus `ep1.py` to
-`ep4.py`. Another adventure needs:
+`ep5.py`. Another adventure needs:
 1. **A story module**, like `story.py`, with:
    - `CHAPTERS`: a list of (number, name, module, start room);
    - `menu(W)`: calls `W.engine_texts(...)`, adds the title picture, then
@@ -206,10 +208,17 @@ objects, 4 KB of vocabulary, about 4 KB of rules, and a 62 KB file.
      ask Tiresias the way home.
    - On the morning you leave, Elpenor falls from the roof, and her implant
      takes his mind to the Archive.
-5. **The Archive:** cold storage for uploaded minds. Tiresias, an old oracle
-   AI, tells you how to win back Ithaca. Then you pass the Sirens' broadcast:
-   - mute the crew's implants;
-   - lock your own hands to the console.
+5. **The Archive:** done. North, where the sea goes dark, the Archive keeps
+   the minds of the dead in cold storage.
+   - Its door admits only the dead: it asks for a name that is on no record.
+   - Elpenor came in with Circe's program inside him and was filed as a
+     number. Give him back his name.
+   - Pour the warmth of Circe's two power cells into the cable trench, and
+     the dead come to drink it. A firewall holds them back: nobody drinks
+     before Tiresias, not even your mother. Take nothing from the Archive.
+   - Then the Sirens' broadcast, in this order: tell your men what to do
+     when you beg, mute their implants, and lock your own hands to the
+     console.
 6. **Ithaca:** home, disguised as nobody.
    - **The suitors** are corporations bidding for the data haven. Penelope
      re-encrypts the vault every night so they can never close the deal.
