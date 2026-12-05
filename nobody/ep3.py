@@ -20,7 +20,7 @@ from art import ellipse, smoke, dots, persp, neon_text, text_width
 from nb import (Pic, BLACK, DGREY, RED, PINK, LGREY, BLUE, LBLUE, BROWN, ORANGE, YELLOW,
                 CYAN, WHITE,
                 In, NotIn, Here, Carry, NotCarry, Flag, NoFlag, CntEq,
-                Msg, Goto, Put, Set, Clr, Inc, Score, Die, Win, Cont, ShowPic, RoomPic, Pause)
+                Msg, Goto, Put, Set, Clr, Inc, Score, Die, Episode, Cont, ShowPic, RoomPic, Pause)
 
 EP = 3
 SX = 0.62                       # fat pixels: x scale for anything round
@@ -987,8 +987,7 @@ def define(W):
                   "Polites is holding him.{p}"
                   "You plug the CHARTS core into the ship, and the blank sea fills with "
                   "islands. One of them, very far to the east, is called Ithaca."),
-              Win("{p}{hi}End of Episode III.{lo} Circe, the Archive and Ithaca are still being "
-                  "written.")])
+              Msg("{p}{hi}End of Episode III.{lo}"), Episode(4)])
     for v, n1, n2 in (("say", "eye", None), ("say", "-", None), ("talk", "eye", None),
                       ("say", "nobody", None), ("NOUN", "nobody", None)):
         R(EP, v, n1, n2, when=[In(leaving), NoFlag("taunted")],
@@ -1014,8 +1013,7 @@ def define(W):
                   "A slab of the cliff comes over and lands just astern, and the wave carries "
                   "you out to sea. Your men don't look at you for a long time. Far below, in "
                   "the dark, something very big has heard your name."),
-              Win("{p}{hi}End of Episode III.{lo} Circe, the Archive and Ithaca are still being "
-                  "written.")])
+              Msg("{p}{hi}End of Episode III.{lo}"), Episode(4)])
 
     # --- the rest
     R(EP, "smell", when=[In(hall_r)], do=[Msg("Hot metal, dust, and the furnace.")])

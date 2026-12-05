@@ -8,8 +8,9 @@ its screens at once:
 It is a cyberpunk retelling of the *Odyssey*. Homer is public domain; every
 line of text here is new.
 
-**Status:** chapters I, *Troy*, II, *The Lotus Den*, and III, *The Cyclops*,
-can be played from start to end. Chapters IV to VI are planned below.
+**Status:** chapters I, *Troy*, II, *The Lotus Den*, III, *The Cyclops*, and
+IV, *Circe*, can be played from start to end. Chapters V and VI are planned
+below.
 [SOLUZIONE.md](SOLUZIONE.md) is the walkthrough, in Italian.
 
 The program is a **generic adventure engine**: it knows nothing about the
@@ -58,7 +59,7 @@ Other commands:
 | `msg.h` | the ids of the engine's messages, the same for every adventure (generated) |
 | `nb.py` | the authoring library: text compression, pictures, the world DSL, the file format |
 | `story.py` | NOBODY: the chapter list, title, menu, engine messages, shared verbs |
-| `ep1.py`, `ep2.py`, `ep3.py` | NOBODY's chapters, one module each |
+| `ep1.py` ... `ep4.py` | NOBODY's chapters, one module each |
 | `nobodygen.py` | builds `disk/menu` and `disk/chN` from a story module, and a PNG preview of every picture |
 | `nbsim.py` | plays a chapter in Python with the engine's rules, to test it without the emulator |
 | `vicshot.py`, `play.py` | testing in x128 (see below) |
@@ -73,8 +74,8 @@ Other commands:
 | `$A000-$BF3F` | the multicolour bitmap |
 
 Bank 1 holds one data file at a time from `$0400`, up to 62 KB: the menu
-(4 KB), or one chapter (chapter I is 17 KB, chapter II 37 KB, chapter III
-43 KB).
+(4 KB), or one chapter (from 17 KB for chapter I to 43 KB for chapter
+III).
 
 Writing `$FF` to `GRAPHM` (`$D8`) stops the KERNAL's interrupt handler from
 rewriting the VIC-II registers. The game uses the KERNAL only for loading and
@@ -100,8 +101,8 @@ the fixed ids of `msg.h`, so each adventure can word them its own way.
 `save` keeps a snapshot in memory, chapter included: `restore` reloads that
 chapter if you have moved to another one since.
 
-The `.d64` has room for one more chapter. Chapters IV to VI will need a
-`.d71`, the double-sided 1571 format.
+The `.d64` is nearly full: 83 blocks are left after chapter IV. Chapters V
+and VI will need a `.d71`, the double-sided 1571 format.
 
 ### Pictures
 
@@ -140,8 +141,8 @@ wide as it is tall: shapes are drawn with x scaled down.
 
 ## Writing an adventure
 
-The engine and `nb.py` are generic; NOBODY is `story.py` plus `ep1.py`,
-`ep2.py`, `ep3.py`. Another adventure needs:
+The engine and `nb.py` are generic; NOBODY is `story.py` plus `ep1.py` to
+`ep4.py`. Another adventure needs:
 1. **A story module**, like `story.py`, with:
    - `CHAPTERS`: a list of (number, name, module, start room);
    - `menu(W)`: calls `W.engine_texts(...)`, adds the title picture, then
@@ -194,9 +195,17 @@ objects, 4 KB of vocabulary, about 4 KB of rules, and a 62 KB file.
      bellwether yourself.
    - Aboard, you can slip away quietly or shout your real name. The name has
      consequences.
-4. **Circe:** a biohacker whose implants turn the crew into obedient
-   "swine". A courier gives you *moly*, a firmware filter. Circe then sends you
-   to the Archive.
+4. **Circe:** done. Aiaia is a whole island under glass. Circe, a
+   biohacker, gives your men a drink and touches them with her wand, and her
+   implants turn them into obedient "swine" in feeding masks.
+   - A courier with wings on his shoes gives you *MOLY*, a firmware filter for
+     the jack behind your ear, and tells you what to do.
+   - When her wand fails, go for her with the blade. Before you trust her,
+     make her swear.
+   - She frees your men, a year goes by, and she sends you to the Archive to
+     ask Tiresias the way home.
+   - On the morning you leave, Elpenor falls from the roof, and her implant
+     takes his mind to the Archive.
 5. **The Archive:** cold storage for uploaded minds. Tiresias, an old oracle
    AI, tells you how to win back Ithaca. Then you pass the Sirens' broadcast:
    - mute the crew's implants;

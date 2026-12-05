@@ -4,7 +4,7 @@ I comandi vanno scritti come sono, in inglese.
 
 Dopo il titolo c'è il menu dei capitoli:
 - scrivi il numero e RETURN, oppure solo RETURN per cominciare dal primo;
-- ogni capitolo si può giocare da solo, già con gli oggetti che gli servono (nel II e nel III hai il deck e il respiratore).
+- ogni capitolo si può giocare da solo, già con gli oggetti che gli servono (dal II in poi hai il deck e il respiratore).
 
 Alla fine di un episodio il gioco passa da solo al successivo:
 1. RETURN per chiudere l'episodio;
@@ -222,6 +222,62 @@ Al posto di `sail`, sulla nave:
 - `talk to eye` quando è sveglio.
 - `x cores` nel magazzino, `x archive` nella sala.
 - `talk to men` nei vari momenti.
+
+---
+
+## Episodio IV: Circe
+
+Aiaia è un'isola intera sotto una cupola di vetro. Euriloco è salito con venti uomini fino alla serra in mezzo all'isola ed è tornato da solo: la donna che ci vive li ha trasformati in "maiali".
+
+### La via più corta (15 comandi)
+
+```
+talk to eurylochus
+n
+plug in moly
+cut vines
+n
+n
+drink
+attack circe
+make her swear
+ask circe to free men
+ask circe about home
+s
+s
+s
+sail
+```
+
+### Passo per passo
+
+| # | Comando | Dove sei | Cosa succede |
+|---|---|---|---|
+| 1 | `talk to eurylochus` | The Green Shore | Euriloco racconta cosa ha visto e ti dà il suo machete. Va bene anche `take machete`. |
+| 2 | `n` | → The Glass Wood | Arriva un corriere con le ali dipinte sulle scarpe (Hermes): ti dà il chip MOLY e ti spiega cosa fare. |
+| 3 | `plug in moly` | Wood | Inserisci il chip nella presa dietro l'orecchio. Vanno bene anche `insert moly`, `use moly`, `put moly in socket`. |
+| 4 | `cut vines` | Wood | Apri col machete i rovi spinosi cresciuti sul sentiero. Va bene anche `hack vines`, o andare a nord col machete in mano. |
+| 5 | `n` | → Circe's Garden | Lupi e leoni addomesticati ti vengono incontro scodinzolando. |
+| 6 | `n` | → The Glasshouse | Circe ti fa sedere e ti mette in mano un calice. |
+| 7 | `drink` | Glasshouse | Bevi; lei ti tocca con la bacchetta, ma il moly respinge il programma: MOLY: WRITE REFUSED. |
+| 8 | `attack circe` | Glasshouse | Subito, col machete. Circe cade in ginocchio, ti riconosce e ti invita nelle sue stanze. |
+| 9 | `make her swear` | Glasshouse | Prima di fidarti, le fai giurare che non ti farà del male. Vanno bene anche `swear`, `ask circe for oath`. |
+| 10 | `ask circe to free men` | Glasshouse | Libera i tuoi uomini, più giovani e più alti di prima. Poi passa un anno, e Polite ti ricorda Itaca. |
+| 11 | `ask circe about home` | Glasshouse | Per passare la rete di Poseidone devi interrogare Tiresia, nell'Archivio dei morti. |
+| 12-14 | `s`, `s`, `s` | → The Green Shore | Alla partenza Elpenore cade dal tetto della serra. Il programma di Circe porta la sua mente all'Archivio. |
+| 15 | `sail` | Shore | Fine dell'episodio IV. |
+
+### Morti da provare
+
+- Bere il calice senza aver inserito il moly (o farsi toccare dalla bacchetta senza): finisci nel porcile.
+- Dopo la bacchetta, aspettare invece di attaccare: lei alza di nuovo la bacchetta, poi chiama i leoni.
+- Seguirla di sopra (`follow her`, `go up`) prima del giuramento: di notte ti toglie il chip.
+
+### Cose da provare
+
+- Nel porcile: `x men`, `talk to elpenor`, `free men`, e soprattutto `hack men`: il deck legge la firma del programma.
+- `hack loom` nella serra.
+- `talk to men` e `talk to elpenor` dopo la liberazione.
 
 ---
 
