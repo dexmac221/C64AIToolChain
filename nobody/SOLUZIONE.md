@@ -1,0 +1,235 @@
+# NOBODY: la soluzione
+
+I comandi vanno scritti come sono, in inglese.
+
+Dopo il titolo c'è il menu dei capitoli:
+- scrivi il numero e RETURN, oppure solo RETURN per cominciare dal primo;
+- ogni capitolo si può giocare da solo, già con gli oggetti che gli servono (nel II e nel III hai il deck e il respiratore).
+
+Alla fine di un episodio il gioco passa da solo al successivo:
+1. RETURN per chiudere l'episodio;
+2. compare il cartello del nuovo episodio con l'introduzione;
+3. RETURN di nuovo, e si comincia.
+
+`restart` ricomincia l'episodio in corso; `menu` torna alla lista dei capitoli.
+
+---
+
+## Episodio I: Troia
+
+### La via più corta (11 comandi)
+
+```
+unplug deck
+take deck
+open locker
+wear mask
+n
+hack panel
+d
+d
+hack horse
+e
+board ship
+```
+
+### Passo per passo
+
+| # | Comando | Dove sei | Cosa succede |
+|---|---|---|---|
+| 1 | `unplug deck` | Server Hall | Stacchi il deck dal terminale: il trojan HORSE.EXE si ferma a metà riga. Funziona anche `pull cable`. |
+| 2 | `take deck` | Server Hall | Prendi il deck. Se lo prendi prima di staccarlo, il gioco te lo impedisce. |
+| 3 | `open locker` | Server Hall | Dentro l'armadietto c'è un respiratore. |
+| 4 | `wear mask` | Server Hall | Lo indossi: lo prende da solo. Funzionano anche `wear respirator` e `put on mask`. |
+| 5 | `n` | → Lift Lobby | Senza maschera il fumo ti ricaccia indietro. |
+| 6 | `hack panel` | Lift Lobby | Il deck entra nel pannello di manutenzione e le porte dell'ascensore si aprono. Funziona anche `use deck on panel`. |
+| 7 | `d` | → Lift Shaft | Ti aggrappi alla scala di servizio. Funziona anche `climb ladder`. |
+| 8 | `d` | → Plaza of the Horse | Quaranta piani di pioli fino alla piazza. |
+| 9 | `hack horse` | Plaza | Il cavallo olografico si impenna e tutti i droni puntano i fari su di lui. Funziona anche `use deck on horse`. |
+| 10 | `e` | → The Docks | Prima del passo 9 i fari dei droni ti respingono. |
+| 11 | `board ship` | The Docks | Fine dell'episodio. Funzionano anche `jump`, `go in` ed `enter ship`. |
+
+Facoltativo, al molo: `talk to eurylochus`.
+
+### Strada alternativa: il razzo di segnalazione
+
+Invece di hackerare il cavallo puoi distrarre i droni con un razzo di segnalazione.
+
+1. Dalla Server Hall vai a est nei tunnel di raffreddamento: `e`.
+2. `open crate`, poi `take flare`.
+3. Torna indietro con `w` e prosegui come sopra fino alla piazza.
+4. Nella piazza: `light flare` e poi `throw flare`.
+
+Accendilo solo quando sei nella piazza: brucia per pochi turni e poi si spegne per sempre.
+
+### Morti da provare
+
+- `jump` nel pozzo dell'ascensore.
+- `swim`, `touch water` o `drink` nei tunnel: l'acqua è sotto tensione.
+
+---
+
+## Episodio II: The Lotus Den
+
+Lotos è un porto franco. Tre dei tuoi uomini sono entrati nel Den e non ne sono più usciti: Elpenor, Polites e Perimedes. Ognuno va tirato fuori in un modo diverso.
+
+Le due regole del Den:
+- **Non respirare la nebbia rosa.** Senza respiratore, dopo pochi turni ti siedi e non ti alzi più. Il respiratore di Troia ce l'hai ancora in tasca: `wear respirator`.
+- **Non collegare niente.** Nel Den ogni porta sogna. La prima volta PALLAS ti salva; la seconda no.
+
+### La via più corta (28 comandi)
+
+```
+w
+w
+talk to cook
+take coffee
+e
+wear respirator
+n
+e
+give coffee to elpenor
+w
+n
+push button
+s
+open drawer
+take card
+n
+use card on chair
+s
+u
+use card on door
+n
+turn poppy
+s
+take perimedes
+d
+s
+e
+close hatch
+```
+
+### Passo per passo
+
+| # | Comando | Dove sei | Cosa succede |
+|---|---|---|---|
+| 1-2 | `w`, `w` | → Night Market | Dalla nave al molo, dal molo al mercato. |
+| 3 | `talk to cook` | Night Market | Il cuoco ci è passato quarant'anni fa. Ti dà i tre consigli e una tazza di caffè nero: "la lotus non sopporta l'amaro". |
+| 4 | `take coffee` | Night Market | Se lo bevi tu, il cuoco te ne versa un'altra tazza. |
+| 5 | `e` | → Quay of Lotos | |
+| 6 | `wear respirator` | Quay | Da qui in poi tienilo sempre. |
+| 7 | `n` | → The Lotus Den | La hostess è alla scrivania. |
+| 8 | `e` | → The Pink Bar | Elpenor ride da solo in fondo al bancone. |
+| 9 | `give coffee to elpenor` | Bar | Primo compagno salvo: Euriloco lo porta alla nave. |
+| 10-11 | `w`, `n` | → The Dream Lounge | Polites dorme collegato a una poltrona. **Non staccare il cavo**: la targhetta avverte che lo shock è permanente, e serve il ciclo di risveglio, cioè una tessera del personale. |
+| 12 | `push button` | Lounge | Il pulsante di chiamata fa venire la hostess qui, lontano dalla sua scrivania. Funziona anche `call hostess`. Resta via 6 turni: se torna prima che tu abbia preso la tessera, rimette tutto nel cassetto e devi richiamarla. |
+| 13-15 | `s`, `open drawer`, `take card` | Foyer | Nel cassetto c'è una tessera di riserva. Se la hostess è alla scrivania ti ferma la mano. |
+| 16 | `n` | → Lounge | La hostess è ancora qui per un paio di turni. Non importa: la tessera ce l'hai tu. |
+| 17 | `use card on chair` | Lounge | Ciclo di risveglio: secondo compagno salvo. Va bene anche `wake polites` con la tessera in tasca. |
+| 18-19 | `s`, `u` | → The Deep Suites | Tre vasche: IRIS, POPPY, ORCHID. Perimedes è in POPPY, sotto due metri di gel. |
+| 20 | `use card on door` | Suites | La porta STAFF si apre. Va bene anche `open door` con la tessera. |
+| 21 | `n` | → The Lotus Engine | La stanza dove si distilla la lotus. |
+| 22 | `turn poppy` | Engine | Chiudi la valvola che alimenta la sua vasca: la vasca si svuota. Va bene anche `close poppy`. |
+| 23 | `s` | → Suites | Perimedes è sul fondo della vasca vuota. |
+| 24 | `take perimedes` | Suites | Terzo compagno salvo. Vanno bene anche `pull perimedes` e `help perimedes`. |
+| 25-27 | `d`, `s`, `e` | → Aboard the Ship | I tre stanno già uscendo dalla stiva. |
+| 28 | `close hatch` | Nave | Fine dell'episodio II. |
+
+L'ordine dei tre salvataggi è libero. Servono solo il caffè per Elpenor e la tessera per gli altri due.
+
+### Cose da provare
+
+- `turn iris` o `turn orchid`: sveglieresti uno sconosciuto. Il gioco ti fa tornare indietro.
+- `pull lever` nella sala macchine: PALLAS ti spiega perché è meglio di no.
+- `x screen` nella lounge: il sogno di Polites.
+- `x computer` e `take computer` al mercato.
+- `eat noodles` al mercato.
+
+### Morti da provare
+
+- Restare nel Den senza respiratore: avvisi al terzo e al quinto turno, fine al settimo.
+- `hack` qualsiasi cosa nel Den, due volte.
+- `drink` al bar senza respiratore.
+- `sit` o `sleep` nel Den.
+
+---
+
+## Episodio III: The Cyclops
+
+Dalla nebbia esce un'isola: una fortezza di dati che intercetta ogni cavo del mare e tiene tutto quello che ci passa. Ti servono le sue carte nautiche.
+
+### La via più corta (19 comandi e un RETURN)
+
+```
+open hatch
+take cask
+d
+n
+n
+e
+take charts
+give cask to eye
+nobody
+take mast
+heat mast
+attack eye with mast
+s
+w
+take straps
+tie men to drones
+hide under bellwether
+(RETURN)
+e
+sail
+```
+
+### Passo per passo
+
+| # | Comando | Dove sei | Cosa succede |
+|---|---|---|---|
+| 1-2 | `open hatch`, `take cask` | Nave | Nella stiva c'è il barile di MARON, il regalo dell'archivista di Ismaros. Senza, Euriloco non ti lascia scendere: "non si bussa alla porta di uno sconosciuto a mani vuote". |
+| 3 | `d` | → The Black Beach | Dodici uomini ti portano a riva con la scialuppa. |
+| 4-5 | `n`, `n` | → Inside the Door | Su per il sentiero, oltre la grande porta rotonda, aperta. |
+| 6 | `e` | → The Store | Scaffali di nuclei di dati, impilati come forme di formaggio. |
+| 7 | `take charts` | Store | Prendi le carte. In quel momento i droni tornano a casa: la porta si chiude, vieni spinto nella sala e l'occhio si apre. Si prende subito due uomini. Se ti attardi dentro, succede comunque dopo una decina di turni. |
+| 8 | `give cask to eye` | Hall of the Eye | POLYPHEMUS beve MARON puro, senza diluirlo, e ti chiede come ti chiami. Fallo presto: finché è sveglio, ogni tanto si prende altri due uomini, e alla fine prende te. |
+| 9 | `nobody` | Hall | "Nessuno". Vanno bene anche `my name is nobody`, `i am nobody`, `call me nobody`, `say nobody`. L'occhio ti promette che Nessuno sarà l'ultimo, poi crolla nel sogno. |
+| 10 | `take mast` | Hall | Con sei uomini sollevi l'albero d'acciaio di una nave che ha catturato anni fa. |
+| 11 | `heat mast` | Hall | Lo infili nella fornace finché la punta diventa bianca. Va bene anche `put mast in furnace`. |
+| 12 | `attack eye with mast` | Hall | L'occhio è accecato. Le altre fortezze chiedono chi gli sta facendo del male: "NESSUNO!". Poi le mani dell'occhio vanno ad aspettare nella porta socchiusa. |
+| 13-14 | `s`, `w` | → The Pens | I droni si ricaricano nelle loro culle. |
+| 15-16 | `take straps`, `tie men to drones` | Pens | Leghi i tuoi uomini sotto la pancia dei droni più grandi. |
+| 17-18 | `hide under bellwether`, RETURN | Pens → beach | Ti aggrappi sotto il drone guida, il più grande. All'alba le mani tastano la schiena di ogni drone che esce, mai la pancia. Dopo la figura dell'alba, RETURN: sei sulla spiaggia. |
+| 19 | `e` | → Aboard the Ship | Remate fino alla nave. |
+| 20 | `sail` | Nave | Fine dell'episodio III: te ne vai in silenzio, e l'occhio non saprà mai da che parte sei andato. |
+
+### L'altro finale
+
+Al posto di `sail`, sulla nave:
+- `shout` (o `say nobody`) prende in giro il Ciclope: ti tira un pezzo di scogliera e i tuoi uomini ti tappano la bocca.
+- `say odysseus` gli grida il tuo vero nome, come fa Ulisse in Omero. Il Ciclope invoca suo padre POSEIDON, padrone di tutti i cavi del mare. L'episodio finisce lo stesso, con 10 punti in meno e una maledizione.
+
+### Morti da provare
+
+- Rispondere `odysseus` quando l'occhio chiede il nome.
+- Restare troppo nella sala senza dargli MARON: dopo alcuni turni ti archivia.
+- `unplug cable` (o `pull cable`) due volte: se l'occhio muore, nessuno può più aprire la porta. La prima volta PALLAS ti ferma.
+- Uscire dalla porta camminando, dopo averlo accecato: le mani ti trovano.
+
+### Cose da provare
+
+- `talk to eye` quando è sveglio.
+- `x cores` nel magazzino, `x archive` nella sala.
+- `talk to men` nei vari momenti.
+
+---
+
+## Comandi utili
+
+- `hint` (o `help`): PALLAS ti suggerisce il prossimo passo, in base a dove sei e a cosa hai fatto.
+- `x <cosa>`: esamina.
+- `i`: l'inventario.
+- `l`: rivedi la stanza.
+- `g`: ripete l'ultimo comando.
+- `save` e `restore`: un salvataggio in memoria. Dopo una morte, `restore` ti riporta all'ultimo `save`, mentre `restart` ricomincia l'episodio.
