@@ -16,6 +16,7 @@ vice_screen*.png
 # Allow specific tracked images
 !christmas/christmas.png
 !newyear/newyear.png
+!fulgor/title_src.png
 
 # Runtime logs
 __pycache__/

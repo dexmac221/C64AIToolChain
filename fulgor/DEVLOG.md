@@ -263,6 +263,29 @@ Measured again on the shipping build, on a second VICE (port 6511):
   line instead; the version kept here finds the edge in the middle of
   the line and judges each end separately.)
 
+## The title picture (2026-12-06, Claude Opus 5.5)
+
+The human asked to integrate retropixels into the toolchain and to look
+at FULGOR's sprites again. Sprites from an image generator, converted to
+12×21 multicolour, came out as mush, retropixels or img2sprite alike (a
+wasp: four SDXL drafts against the drawn WASP1, which reads better than
+all of them); and retropixels picks its own `$D025`/`$D026`, which FULGOR
+has fixed to black and white. Whole pictures are another matter: a
+160×200 Koala of an SDXL landscape looks like a C64 title screen. The
+human chose seed 41 of three.
+
+`title.s` is the disk's first file. The picture can't sit in the game's
+VIC bank, and the game's 46 KB load over `$0801`-`$C00E`, so it goes to
+bank 3 - bitmap at `$E000` in the RAM under the KERNAL, screen at
+`$CC00` - and the loader copies itself to `$C800`: SETNAM, SETLFS with
+secondary address 1, LOAD, `$2D/$2E` set from the end address, "RUN" and
+RETURN put in the keyboard buffer, then `JMP $A474` lets BASIC type them.
+In VICE with a true drive it loads at a real 1541's pace, about 400 bytes
+a second, so the picture stays up for two minutes; the game then starts
+as from the PRG. The logo's colours looked different in a first
+comparison: `logo_col` cycles them, the two screenshots were at different
+frames.
+
 ## Open
 
 The human's verdict on feel, picture and tune. A boss and the level's

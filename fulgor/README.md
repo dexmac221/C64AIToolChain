@@ -16,7 +16,22 @@ effects.
 
 **Play:** `./run_vice.sh` (sound off) or `./run_vice.sh sound`.
 Joystick in port 2: up jumps, fire shoots. `fulgor.prg` is included
-pre-compiled.
+pre-compiled. `fulgor.d64` starts with a title picture (`./run_vice.sh disk`,
+or `LOAD"*",8` and `RUN` on a C64): fire or a key loads the game, the
+picture staying up while it loads, as loading screens did.
+
+**The title picture** is the one piece of art not made by code: an image
+generator's painting turned into a C64 multicolour bitmap. SDXL base 1.0
+with the pixel-art-xl LoRA in ComfyUI (the toolchain's
+[`comfygen.py`](../comfygen.py), seed 41, 1280×800 brought down to
+320×200 with nearest), prompt *"pixel art, a lone soldier in heavy powered
+armour with a big arm cannon standing on a rocky alien cliff, huge red sun
+and two moons in a purple sky, ruined towers in the distance, dramatic
+wide landscape, video game title screen, few colors"*; then
+[`retro.py`](../retro.py) (retropixels: Colodore palette, XYZ colour space,
+4×4 Bayer dithering) made `title.kla` from `title_src.png`. `title.s` shows
+it from VIC bank 3 (bitmap `$E000` under the KERNAL, screen `$CC00`,
+loader at `$C800`), where the game's 46 KB do not land.
 
 **Build:** `./build.sh` (cc65 2.18 and Python 3; Pillow only for
 `assetgen.py --preview`).
