@@ -65,6 +65,11 @@ def render(px, py, ang):
         lid, lside = cid, side
         for r in range(gen.VH):
             buf[r * gen.VW + c] = gen.TMPL[r * 128 + h] | base
+        if h >= gen.TRIMMIN:            # the trim, at half the half-height
+            i, k = h >> 4, (h >> 1) & 7
+            t = gen.TRIM0 | (base >> 2) & 0x18
+            buf[(9 - i) * gen.VW + c] = t | (7 - k)
+            buf[(10 + i) * gen.VW + c] = t | k
     render.zbuf = zbuf
     return buf, attr
 
@@ -73,15 +78,18 @@ def s8(v):
     return v - 256 if v >= 128 else v
 
 
-def sprites(px, py, ang, buf, attro, zbuf, objects):
-    """Project and draw the objects like the C128 does (after render)."""
+def sprites(px, py, ang, buf, attro, zbuf, objects, anim=0):
+    """Project and draw the objects like the C128 does (after render).
+    An object is (x, y, type) or (x, y, type, awake, frames left)."""
     if px & 255 == 0:
         px += 1
     if py & 255 == 0:
         py += 1
     c, s = s8(gen.COS8[ang]), s8(gen.COS8[(ang - 512) & (gen.ANG - 1)])
     vis = []
-    for ox, oy, t in objects:
+    for ob in objects:
+        ox, oy, t = ob[:3]
+        aw, tm = (ob[3], ob[4]) if len(ob) > 3 else (0, gen.BOOM_TIME)
         if not t:
             continue
         dx, dy = ox - px, oy - py
@@ -95,14 +103,17 @@ def sprites(px, py, ang, buf, attro, zbuf, objects):
         k = gen.SIZEIDX[hs]
         if k == 255:
             continue
+        if t == 2:                      # an explosion grows as it burns
+            k = min(k + ((gen.BOOM_TIME - tm) >> 1), len(gen.SIZES) - 1)
         k += (t - 1) * len(gen.SIZES)
         t8 = (abs(lat) * hs) >> 8
         if t8 >= 256:
             continue
         off = (t8 * 138) >> 8
-        vis.append((depth, 40 + (off if lat >= 0 else -off), hs, k))
+        vis.append((depth, 40 + (off if lat >= 0 else -off), hs, k,
+                    {**gen.pal_frame(anim), **gen.pal_object(t, aw, tm)}))
     vis.sort(key=lambda v: -v[0])
-    for depth, cx, hs, k in vis:
+    for depth, cx, hs, k, pal in vis:
         w, h, codes, attrs = gen.SPR[k]
         col0, row0 = cx - (w >> 1), gen.VH // 2 - (h >> 1)
         for sc in range(w):
@@ -111,29 +122,33 @@ def sprites(px, py, ang, buf, attro, zbuf, objects):
                 for r in range(h):
                     code = codes[sc * h + r]
                     if code:
+                        a = attrs[sc * h + r]
                         buf[(row0 + r) * gen.VW + col] = code
-                        attro[(row0 + r) * gen.VW + col] = attrs[sc * h + r]
+                        attro[(row0 + r) * gen.VW + col] = pal.get(a, a)
     return vis
 
 
-def weapon(buf, attro, firing):
-    w, h, codes, attrs = gen.WPN[1 if firing else 0]
-    col0, row0 = gen.VW // 2 - (w >> 1), gen.VH - h
+def weapon(buf, attro, firing, anim=0, swph=0):
+    pal = gen.pal_frame(anim)
+    ph = swph >> 1
+    w, h, codes, attrs = gen.WPN[1 if firing else gen.SWPIC[ph]]
+    col0, row0 = gen.VW // 2 - (gen.WPN[0][0] >> 1) + gen.SWCOL[ph], gen.VH - h
     for sc in range(w):
         for r in range(h):
             code = codes[sc * h + r]
             if code:
                 buf[(row0 + r) * gen.VW + col0 + sc] = code
-                attro[(row0 + r) * gen.VW + col0 + sc] = attrs[sc * h + r]
+                attro[(row0 + r) * gen.VW + col0 + sc] = pal.get(attrs[sc * h + r],
+                                                                 attrs[sc * h + r])
 
 
-def frame(px, py, ang, objects=None, firing=False):
+def frame(px, py, ang, objects=None, firing=False, anim=0, swph=0):
     """The whole view: screen codes and the 1600 attributes the VDC gets."""
     objects = gen.OBJ if objects is None else objects
     buf, attr = render(px, py, ang)
     attro = [0] * (gen.VW * gen.VH)
-    sprites(px, py, ang, buf, attro, render.zbuf, objects)
-    weapon(buf, attro, firing)
+    sprites(px, py, ang, buf, attro, render.zbuf, objects, anim)
+    weapon(buf, attro, firing, anim, swph)
     attrs = [attro[i] or attr[i % gen.VW] for i in range(gen.VW * gen.VH)]
     return buf, attrs
 
@@ -154,7 +169,9 @@ def preview(screen, attrs, out, scale_y=2):
         cy, cx = divmod(i, 80)
         a, code = attrs[i], screen[i]
         if a & 0x80:        # alternate set: 3D characters, then the HUD font
-            rows = (gen.VCHARS[code * 16:code * 16 + 8] if code < 128
+            rows = (gen.VCHARS[code * 8:code * 8 + 8] if code < 128
+                    else gen.TRIMCH[(code - gen.TRIM0) * 8:(code - gen.TRIM0) * 8 + 8]
+                    if code >= gen.TRIM0
                     else font[(code - 128) * 8:(code - 128) * 8 + 8])
         else:               # main set: 2x4 mosaic blocks
             rows = [(0xF0 if code >> (2 * (r // 2)) & 1 else 0) |

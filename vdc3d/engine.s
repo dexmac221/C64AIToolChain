@@ -10,15 +10,20 @@
 ; At 2 MHz the VIC-II can't read memory and the 40-column screen is blank;
 ; the VDC has its own memory and doesn't care.
 ;
-; VDC memory, 16 KB (the stock C128), three screens:
+; VDC memory, 16 KB (the stock C128), two screens:
 ;   $0000 screen 0       $0800 attributes 0
 ;   $1000 screen 1       $1800 attributes 1
-;   $2000 main character set: the ROM font, of which the HUD uses 0-64
-;   $2410 screen 2       (over main-set characters nobody uses)
-;   $3000 alternate set: the 3D characters, 0-127
-;   $3800 attributes 2   (over alternate characters 128-255)
-; A frame is drawn into a screen that isn't shown, then shown from the next
-; VDC frame on; with three screens the program never waits for the blank.
+;   $2000 main character set: the 256 mosaic characters (sprites, the gun)
+;   $3000 alternate set: the 3D characters 0-127, the HUD font 128-192
+; A frame is drawn into the screen that isn't shown, then shown from the
+; next VDC frame on.
+;
+; C128 memory: the MMU shares the bottom 16 KB between the two RAM banks
+; (zero page, stack, variables, all the code); from $4000 up each bank has
+; its own copy of the tables (the same in both) and, at $E000, of the
+; frame's buffers. In BLANK mode (F1) a frame is drawn in one bank while
+; the one before goes to the VDC from the other, in the vertical blank
+; only: see pump.
 ;
 ; The pose (posx, posy, ang) can be written through the monitor; ref.py
 ; renders the same pose in Python, byte for byte, and sim.py runs this
@@ -31,8 +36,10 @@ VDC_D   = $D601
 MMUCR   = $FF00
 AGENT   = $033C         ; joystick bits from outside (monitor), ORed in;
                         ; bit 7 set = ignore keyboard and joystick (tests)
+PAL     = $1B00         ; the sprites' palette page: attribute -> colour
+                        ; (gen.py: colour animation)
 
-        .export posx, posy, ang, BUF, ATTRROW, ATTRO, ZBUF, frames, rayus, vdcus, fps, xmode, tA, tm, sprites
+        .export posx, posy, ang, BUF, ATTRROW, ATTRO, ZBUF, frames, rayus, vdcus, fps, xmode, tA, tm, sprites, PAL
         .export newgame, drawweapon, health, ammo, left, state, OBJT, OBJXL, OBJXH, OBJYL, OBJYH, OBJHP
 
 ; ---------------------------------------------------------------------------
@@ -78,7 +85,18 @@ k1:     .res 1
 k2:     .res 1
 k7:     .res 1
 lastf1: .res 1
-xmode:  .res 1          ; how the screen codes go to the VDC: 0 runs, 1 wait, 2 no wait
+xmode:  .res 1          ; how the frame goes to the VDC: 0 runs, 1 wait, 2 no wait,
+                        ; 3 in the vertical blank (pump), 4 the same, not waiting
+pstate: .res 1          ; pump: the step of the frame on its way (0 = none)
+pbank:  .res 1          ; ... the MMU configuration with its buffers
+pcx:    .res 1          ; ... screen codes: index in the page,
+pcn:    .res 1          ; chunks of 8 still to send
+prow:   .res 1          ; ... the copy's piece / the overlay row
+pbg:    .res 1          ; ... the background colour to show with it
+tseg:   .res 2          ; the timer when the stretch being timed began
+tnw:    .res 2
+cacc:   .res 2          ; this frame's computing time, and (next to it)
+pacc:   .res 2          ; the time spent in the pump
 mvx:    .res 1
 mvy:    .res 1
 ddx:    .res 1
@@ -135,6 +153,7 @@ hurt:   .res 1          ; frames of red background left
 rnd:    .res 1
 sndoff: .res 1          ; voices to release next frame (bits 0-2)
 lastspc: .res 1
+swph:   .res 1          ; the gun's sway, 0-15 (gen.py: SWAY)
 aio:    .res 1          ; the object the AI is looking at
 adx:    .res 2          ; player - object
 ady:    .res 2
@@ -144,14 +163,16 @@ rb:     .res 2          ; the row being sent
 rows:   .res 1
 cur:    .res 1
 tA:     .res 2          ; timer after the screen codes (debug)
+secs:   .res 2          ; seconds of play
 
-        .bss
+        .segment "BANKED"       ; the frame: one copy in each RAM bank
 BUF:    .res $800       ; screen codes of the view, row by row (1600 used)
 ATTRO:  .res VW * VH    ; sprite attributes over the walls' (0 = none): BUF + $800
 ATTRROW: .res VW        ; one attribute per column (every row the same)
-ZBUF:   .res VW         ; each column's wall half-height
 OMIN:   .res VH         ; each row's first and last column with sprite attributes
 OMAX:   .res VH
+        .bss
+ZBUF:   .res VW         ; each column's wall half-height
 VDL:    .res MAXOBJ     ; the visible objects: depth, centre column, half-height,
 VDH:    .res MAXOBJ     ; size
 VCXL:   .res MAXOBJ
@@ -159,7 +180,8 @@ VCXH:   .res MAXOBJ
 VHS:    .res MAXOBJ
 VK:     .res MAXOBJ
 VORD:   .res MAXOBJ     ; their order, far to near
-HUDNUM: .res 26         ; FPS 2, RAYS 5, VDC 5, F1 mode 6, health 3, ammo 3, left 2
+HUDNUM: .res 30         ; FPS 2, RAYS 5, VDC 5, F1 mode 6, health 3, ammo 3, left 2,
+                        ; time 4
 OBJXL:  .res MAXOBJ     ; the objects: position, type (0 none, 1 drone,
 OBJXH:  .res MAXOBJ     ; 2 explosion), hit points, timer, awake
 OBJYL:  .res MAXOBJ
@@ -170,6 +192,8 @@ OBJTM:  .res MAXOBJ
 OBJAW:  .res MAXOBJ
 VOB:    .res MAXOBJ     ; visible object -> object
 DIGITS: .res 5
+anim:   .res 1          ; the animation's phase, 0-31
+animoff: .res 1         ; not 0: anim stays 0 (tests)
 SNDCTL: .res 21         ; per voice (0, 7, 14): +0 release pending, +1 control without gate
 
 ; ---------------------------------------------------------------------------
@@ -191,12 +215,8 @@ start:
         ldx #$FF
         txs
         cld
-        lda #<nmi
-        sta $FFFA
-        sta $FFFE
-        lda #>nmi
-        sta $FFFB
-        sta $FFFF
+        lda #$07                ; the bottom 16 KB are the same in both banks
+        sta $D506
         lda #$7F                ; no interrupts from the CIAs or the VIC-II
         sta $DC0D
         sta $DD0D
@@ -248,8 +268,167 @@ start:
 :       sta HUDNUM,x
         dex
         bpl :-
+        ldx #0                  ; the palette: every attribute itself...
+:       txa
+        sta PAL,x
+        inx
+        bne :-
+        stx animoff             ; ... the animated ones set every frame
+        lda #3                  ; frames go out in the vertical blank
+        sta xmode
         jsr modetxt
-        lda #<ATTRO             ; no sprite attributes yet
+        jsr bankinit            ; bank 0's vectors and buffers...
+        lda #0                  ; ... and bank 1's, after the tables' copy
+        sta op
+        lda #$40
+        sta op+1
+        ldy #0
+@copy:  lda (op),y              ; $4000-$CFFF, bank 0 to bank 1
+        ldx #$7E
+        stx MMUCR
+        sta (op),y
+        ldx #$3E
+        stx MMUCR
+        iny
+        bne @copy
+        inc op+1
+        lda op+1
+        cmp #$D0
+        bne @copy
+        lda #$7E
+        sta MMUCR
+        jsr bankinit
+        lda #$3E
+        sta MMUCR
+        jsr vdcinit
+        lda #1                  ; screen 0 is shown, draw into 1
+        sta draw
+        lda #$0F                ; SID volume
+        sta $D418
+        lda #$A7
+        sta rnd
+        jsr newgame
+        lda #3                  ; the title first
+        sta state
+        jsr message
+
+mainloop:
+        jsr input
+        lda state
+        beq @play
+        jsr restart             ; dead, clear or the title: SPACE starts a game
+        lda state
+        beq @view
+        jsr objupd              ; (explosions burn out; drones move in play only)
+        lda state
+        cmp #3
+        bne @view
+        clc                     ; the title: the view turns slowly
+        lda ang
+        adc #3
+        sta ang
+        lda ang+1
+        adc #0
+        and #7
+        sta ang+1
+        jmp @view
+@play:  jsr move
+        jsr objupd
+@view:  jsr readt
+        sta t0+1
+        stx t0
+        sta tseg+1
+        stx tseg
+        lda #0
+        sta cacc
+        sta cacc+1
+        jsr animate
+        jsr render
+        jsr sprites
+        lda state
+        bne :+
+        jsr shoot
+:       jsr drawweapon
+        jsr gamenums
+        lda xmode
+        cmp #3
+        bcs @blank
+        jsr readt
+        sta tm+1
+        stx tm
+        sec
+        lda t0
+        sbc tm
+        sta rayus
+        lda t0+1
+        sbc tm+1
+        sta rayus+1
+        jsr xfer
+        jsr flip
+        jsr hurtcol
+        ldx #26
+        jsr vdcw
+        jmp @shown
+@blank: jsr ptime0              ; the computing time, without the pump's
+        lda cacc
+        sta rayus
+        lda cacc+1
+        sta rayus+1
+        lda #0
+        sta cacc
+        sta cacc+1
+        jsr hurtcol
+        pha
+        jsr handover
+        pla
+        sta pbg
+        jsr ptime0              ; waiting for the frame before: VDC time
+        lda cacc                ; (tA: that wait alone, for tests)
+        sta tA
+        lda cacc+1
+        sta tA+1
+        clc
+        lda pacc
+        adc cacc
+        sta vdcus
+        lda pacc+1
+        adc cacc+1
+        sta vdcus+1
+        lda #0
+        sta pacc
+        sta pacc+1
+@shown: jsr sndtick
+        inc fcount
+        lda $DC09               ; a new second on the TOD clock?
+        cmp lastsec
+        beq @same
+        sta lastsec
+        lda state               ; the clock runs while the game does
+        bne :+
+        inc secs
+        bne :+
+        inc secs+1
+:       lda fcount
+        sta fps
+        lda #0
+        sta fcount
+        jsr hudnums             ; the HUD numbers change once a second
+@same:  inc frames
+        bne @nf
+        inc frames+1
+@nf:    jmp mainloop
+
+nmi:    rti
+
+; in the RAM bank that is on: the vectors, and no sprite attributes yet
+bankinit:
+        lda #<nmi
+        sta $FFFA
+        sta $FFFE
+        lda #>nmi
+        sta $FFFB
+        sta $FFFF
+        lda #<ATTRO
         sta op
         lda #>ATTRO
         sta op+1
@@ -269,63 +448,7 @@ start:
         sta OMAX,x
         dex
         bpl :-
-        jsr vdcinit
-        lda #1                  ; screen 0 is shown, draw into 1
-        sta draw
-        lda #$0F                ; SID volume
-        sta $D418
-        lda #$A7
-        sta rnd
-        jsr newgame
-
-mainloop:
-        jsr input
-        lda state
-        beq @play
-        jsr restart             ; dead or clear: SPACE starts again
-        jmp @view
-@play:  jsr move
-        jsr objupd
-@view:  jsr readt
-        sta t0+1
-        stx t0
-        jsr render
-        jsr sprites
-        lda state
-        bne :+
-        jsr shoot
-:       jsr drawweapon
-        jsr gamenums
-        jsr readt
-        sta tm+1
-        stx tm
-        sec
-        lda t0
-        sbc tm
-        sta rayus
-        lda t0+1
-        sbc tm+1
-        sta rayus+1
-        jsr xfer
-        jsr flip
-        jsr sndtick
-        jsr hurtfx
-        inc fcount
-        lda $DC09               ; a new second on the TOD clock?
-        cmp lastsec
-        beq @same
-        sta lastsec
-        lda fcount
-        sta fps
-        lda #0
-        sta fcount
-        jsr hudnums             ; the HUD numbers change once a second
-@same:  inc frames
-        bne @nf
-        inc frames+1
-@nf:    jmp mainloop
-
-nmi:    rti
+        rts
 
 ; A:X = CIA 2 timer A (high:low), read consistently
 readt:  lda $DD05
@@ -463,8 +586,12 @@ vdcinit:
         jsr vdcw
         SETW va, $3000          ; the 3D characters: alternate 0-127
         SETW src, VCHARS
-        SETW vl, 2048
-        jsr vcopyin
+        ldx #128
+        jsr chars
+        SETW va, $3000 + TRIM0*16 ; the trim's: alternate TRIM0-255
+        SETW src, TRIMCH
+        ldx #256 - TRIM0
+        jsr chars
         SETW va, $2000          ; the main set: 256 mosaic characters, 2x4
         jsr vaddr               ; blocks (bit 0 top left, bit 1 top right...)
         lda #0
@@ -525,6 +652,32 @@ vdcinit:
         beq :+
         jmp @scr
 :       rts
+
+; X characters to VDC va from (src): 8 lines each, then 8 blank ones
+chars:  txa
+        pha
+        jsr vaddr               ; (uses X)
+        pla
+        tax
+@c:     ldy #0
+:       lda (src),y
+        jsr vput
+        iny
+        cpy #8
+        bne :-
+        lda #0
+:       jsr vput
+        dey
+        bne :-
+        clc
+        lda src
+        adc #8
+        sta src
+        bcc :+
+        inc src+1
+:       dex
+        bne @c
+        rts
 
 ; va = the HUD (row VH) of screen 'draw'
 hudbase:
@@ -907,13 +1060,57 @@ fjump:  jmp fl0
         sta BUF + i*VW,x
         sta BUF + (19-i)*VW,x
         .endrepeat
-fl0:    inc col
+fl0:
+.ifdef TRIMOFF
+        jmp trimx
+.endif
+        lda hh                  ; the trim: a raised line at half the
+        cmp #TRIMMIN            ; half-height, above and below the horizon
+        bcc trimx               ; (gen.py: TRIMCH)
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tay                     ; its row pair: 9-i and 10+i, i = hh/16 (1..5)
+        lda TRJL-1,y
+        sta trj+1
+        lda TRJH-1,y
+        sta trj+2
+        lda base                ; TRIM0 + pattern * 8 + the line
+        lsr a
+        lsr a
+        and #$18
+        ora #TRIM0
+        sta t1
+        lda hh
+        lsr a
+        and #7
+        tay                     ; line k below the horizon, 7-k above
+        ora t1
+trj:    jmp tr1
+        .repeat 5, i
+        .ident(.sprintf("tr%d", i+1)):
+        sta BUF + (10+i+1)*VW,x
+        tya
+        eor #7
+        ora t1
+        sta BUF + (9-i-1)*VW,x
+        jmp trimx
+        .endrepeat
+trimx:  jsr pump                ; (BLANK mode: the frame before, to the VDC)
+        inc col
         lda col
         cmp #VW
         beq @done
         jmp colloop
 @done:  rts
 
+TRJL:   .repeat 5, i
+        .byte <.ident(.sprintf("tr%d", i+1))
+        .endrepeat
+TRJH:   .repeat 5, i
+        .byte >.ident(.sprintf("tr%d", i+1))
+        .endrepeat
 BLL:    .repeat 11, b
         .byte <.ident(.sprintf("bl%d", b))
         .endrepeat
@@ -1020,12 +1217,13 @@ objloop:
         lda acc+2
         sta lat+1
         lda depth+1             ; too near, or behind
-        bmi @skip
-        bne :+
+        bmi @skp1
+        bne @ok
         lda depth
         cmp #64
-        bcc @skip
-:       lda depth+1             ; half-height = RECIP[depth / 4]
+        bcs @ok
+@skp1:  jmp objnext
+@ok:    lda depth+1             ; half-height = RECIP[depth / 4]
         sta t1
         lda depth
         lsr t1
@@ -1043,11 +1241,26 @@ objloop:
         lda SIZEIDX,x
         cmp #255
         beq @skip
-        ldx oi                  ; the type's pictures
-        ldy OBJT,x
-        dey
-        beq :+
+        ldx oi                  ; the type's pictures: drone, explosion,
+        ldy OBJT,x              ; heavy drone, NSIZES each
+        cpy #2
+        beq @boom
+        cpy #3
+        bne :+
         clc
+        adc #2*NSIZES
+        jmp :+
+@boom:  sta kk                  ; an explosion grows as it burns
+        lda #BOOM_TIME
+        sec
+        sbc OBJTM,x
+        lsr a
+        clc
+        adc kk
+        cmp #NSIZES
+        bcc @grow
+        lda #NSIZES-1
+@grow:  clc
         adc #NSIZES
 :       sta kk
         lda lat                 ; column offset = (|lat| hs / 256) * 138 / 256
@@ -1104,6 +1317,7 @@ objloop:
         sta VORD,x
         inc nvis
 objnext:
+        jsr pump                ; (BLANK: no blank lost to the projection)
         ldx oi
         inx
         cpx #MAXOBJ
@@ -1247,7 +1461,28 @@ mul8:   sta @m1+1
 
 ; Draw visible object X: column by column, where nearer than the wall
 drawspr:
-        ldy VK,x
+        ldy VOB,x               ; the object's own colours
+        lda OBJT,y
+        cmp #2
+        beq @boom
+        lda OBJAW,y             ; a drone: its eye, asleep or awake
+        beq :+
+        lda #2
+:       tay
+        lda EYEPAL,y
+        sta PAL + P_EYE
+        lda EYEPAL+1,y
+        sta PAL + P_CORE
+        jmp @pic
+@boom:  lda OBJTM,y             ; an explosion: fading as it burns
+        asl a
+        asl a
+        tay
+        .repeat 4, i
+        lda BOOMPAL+i,y
+        sta PAL + P_BOOM + i
+        .endrepeat
+@pic:   ldy VK,x
         lda SPW,y
         sta sw
         lda SPH,y
@@ -1322,7 +1557,8 @@ drawimg:
 :       cpx cmax
         bcc @skipc
         stx cmax
-@skipc: clc
+@skipc: jsr pump
+        clc
         lda spp
         adc sh
         sta spp
@@ -1366,7 +1602,10 @@ drawimg:
         lda (spp),y
         beq :+
         sta BUF + r*VW,x
-        lda (sqp),y
+        lda (sqp),y             ; the attribute through the palette
+        sta .ident(.sprintf("sq%d", r))+1
+        .ident(.sprintf("sq%d", r)):
+        lda PAL
         sta ATTRO + r*VW,x
 :       iny
         .endrepeat
@@ -1382,10 +1621,15 @@ SBH:    .repeat VH+1, r
 ; walls' attribute where no sprite is; ATTRO is cleared on the way.
 overlays:
         ldx #0
-@row:   lda OMAX,x
+@row:   jsr ovrow
+        inx
+        cpx #VH
+        bne @row
+        rts
+ovrow:  lda OMAX,x              ; row X (kept)
         cmp OMIN,x
         bcs :+
-        jmp @nextr
+        rts
 :       stx orow
         ldy draw                ; VDC address
         clc
@@ -1426,11 +1670,7 @@ overlays:
         sta OMIN,x
         lda #0
         sta OMAX,x
-@nextr: inx
-        cpx #VH
-        beq :+
-        jmp @row
-:       rts
+        rts
 ROW80L: .repeat VH, r
         .byte <(r*VW)
         .endrepeat
@@ -1623,7 +1863,7 @@ xattr:  jsr readt
         sbc t0+1
         sta vdcus+1
 
-        lda #HUD_FPS            ; the HUD numbers and the F1 mode
+hudall: lda #HUD_FPS            ; the HUD numbers and the F1 mode
         ldy #0
         ldx #2
         jsr hudfield
@@ -1650,6 +1890,10 @@ xattr:  jsr readt
         lda #HUD_LEFT
         ldy #24
         ldx #2
+        jsr hudfield
+        lda #HUD_TIME
+        ldy #26
+        ldx #4
         jmp hudfield
 
 ; X bytes from HUDNUM+Y to the HUD (offset A, first 256 cells) of 'draw'
@@ -1669,6 +1913,272 @@ hudfield:
         iny
         dec t1
         bne @l
+        rts
+
+; ---------------------------------------------------------------------------
+; BLANK mode. While the VDC draws the visible rows it takes few bytes from
+; the CPU; in the vertical blank it takes them as fast as they come. So a
+; finished frame is not sent at once. It stays in its RAM bank, the next
+; one is drawn in the other bank, and pump - called all through the
+; drawing - sends the finished one a blank at a time, then shows it.
+; BLANK waits for "ready" before every byte. BLANK+ sends the screen codes
+; without waiting, a byte every 8 cycles, in the blank only: fine in an
+; emulator, to be proved on a real VDC (vdcbench measures exactly this).
+.ifndef PNOPS
+PNOPS   = 2             ; BLANK: idle cycles before looking at "ready"
+.endif
+.ifndef PFNOPS
+PFNOPS  = 0             ; BLANK+: idle cycles after each byte (8 cycles a byte + these)
+.endif
+P_START = 1             ; blank: the VDC address = the hidden screen
+P_CODES = 2             ; blank: the 1600 screen codes
+P_ATTR  = 3             ; blank: an attribute row; the VDC copies it down...
+P_COPY  = 4             ; any time: ... in 6 pieces, each when it is ready
+P_CEND  = 5             ; blank: block fill is the normal state again
+P_OVER  = 6             ; blank: the sprites' attribute spans
+P_HUD   = 7             ; blank: the HUD numbers
+P_FLIP  = 8             ; visible rows: show it
+
+; A finished frame (in the bank that is on) becomes the pump's; the next
+; one is drawn in the other bank.
+handover:
+        jsr drain               ; the frame before must be on show
+        lda MMUCR
+        sta pbank
+        lda #>BUF
+        .repeat 8, i
+        sta .ident(.sprintf("pcl%d", i)) + 2
+        sta .ident(.sprintf("pfl%d", i)) + 2
+        .endrepeat
+        lda #0
+        sta pcx
+        lda #VW*VH/8
+        sta pcn
+        lda #P_START
+        sta pstate
+        lda MMUCR
+        eor #$40
+        sta MMUCR
+        rts
+
+drain:  lda pstate              ; until the frame on its way is on show
+        beq :+
+        jsr pump
+        jmp drain
+:       rts
+
+pump:   ldx pstate
+        bne :+
+        rts
+:       lda VDC_A
+        and #$20
+        bne @blank
+        cpx #P_COPY             ; visible rows: only the copy and the flip
+        beq @work
+        cpx #P_FLIP
+        beq @work
+        rts
+@blank: cpx #P_FLIP
+        bne @work
+        rts
+@work:  jsr ptime0
+        lda MMUCR
+        pha
+        lda pbank
+        sta MMUCR
+        ldx pstate
+        lda PJH,x
+        pha
+        lda PJL,x
+        pha
+        rts                     ; to the step
+pexit:  pla
+        sta MMUCR
+        jmp ptime1
+
+pblank: lda VDC_A               ; back to the caller in the blank only
+        and #$20
+        bne :+
+        pla
+        pla
+        jmp pexit
+:       rts
+
+pstart: ldx draw
+        lda SCRL,x
+        sta va
+        lda SCRH,x
+        sta va+1
+        jsr vaddr
+        inc pstate
+pcodes: lda xmode
+        cmp #4
+        bne :+
+        jmp pcfast
+:       ldx pcx                 ; 8 codes, then: is it still the blank?
+pc8:    .repeat 8, i
+        .ident(.sprintf("pcl%d", i)):
+        lda BUF + i,x
+        .repeat PNOPS           ; (so that the VDC is ready at the first look)
+        nop
+        .endrepeat
+:       bit VDC_A
+        bpl :-
+        sta VDC_D
+        .endrepeat
+        txa
+        clc
+        adc #8
+        tax
+        bne :+
+        .repeat 8, i            ; the next 256
+        inc .ident(.sprintf("pcl%d", i)) + 2
+        .endrepeat
+:       dec pcn
+        bne :+
+        jmp pcend0
+:       lda VDC_A
+        and #$20
+        beq :+
+        jmp pc8
+:       jmp pcout
+pcfast: ldx pcx                 ; the same, without waiting for "ready"
+pf8:    .repeat 8, i
+        .ident(.sprintf("pfl%d", i)):
+        lda BUF + i,x
+        sta VDC_D
+        .repeat PFNOPS
+        nop
+        .endrepeat
+        .endrepeat
+        txa
+        clc
+        adc #8
+        tax
+        bne :+
+        .repeat 8, i
+        inc .ident(.sprintf("pfl%d", i)) + 2
+        .endrepeat
+:       dec pcn
+        beq pcend0
+        lda VDC_A
+        and #$20
+        bne pf8
+pcout:  stx pcx
+        jmp pexit
+pcend0: inc pstate
+pattr:  jsr pblank
+        ldx draw
+        lda ATRL,x
+        sta va
+        lda ATRH,x
+        sta va+1
+        jsr vaddr
+        ldx #0
+@arow:  lda ATTRROW,x
+:       bit VDC_A
+        bpl :-
+        sta VDC_D
+        inx
+        cpx #VW
+        bne @arow
+        ldx #24                 ; block copy, the source one row behind
+        jsr vdcr
+        ora #$80
+        jsr vdcw
+        ldx #32
+        lda va+1
+        jsr vdcw
+        ldx #33
+        lda va
+        jsr vdcw
+        lda #30
+        sta VDC_A
+        lda #0
+        sta prow
+        inc pstate
+pcopy:  ldy prow
+@l:     bit VDC_A               ; busy: wait in the blank, come back
+        bmi @go                 ; later in the visible rows
+        lda VDC_A
+        and #$20
+        bne @l
+        jmp pexit
+@go:    lda COPYN,y
+        sta VDC_D
+        iny
+        sty prow
+        cpy #6
+        bne @l
+        inc pstate
+pcend:  jsr pblank
+        ldx #24
+        jsr vdcr
+        and #$7F
+        jsr vdcw
+        lda #0
+        sta prow
+        inc pstate
+pover:  ldx prow
+@r:     jsr pblank
+        jsr ovrow
+        inx
+        stx prow
+        cpx #VH
+        bne @r
+        inc pstate
+phud:   jsr pblank
+        lda t1
+        pha
+        jsr hudall
+        pla
+        sta t1
+        inc pstate
+        jmp pexit
+pflip:  lda draw
+        jsr show
+        ldx #26
+        lda pbg
+        jsr vdcw
+        lda draw
+        eor #1
+        sta draw
+        lda #0
+        sta pstate
+        jmp pexit
+
+COPYN:  .byte 255, 255, 255, 255, 255, <(VW*(VH-1) - 5*255)
+PJL:    .byte 0, <(pstart-1), <(pcodes-1), <(pattr-1), <(pcopy-1)
+        .byte <(pcend-1), <(pover-1), <(phud-1), <(pflip-1)
+PJH:    .byte 0, >(pstart-1), >(pcodes-1), >(pattr-1), >(pcopy-1)
+        .byte >(pcend-1), >(pover-1), >(phud-1), >(pflip-1)
+
+; The stretch since tseg ends here: its time goes to cacc (ptime0:
+; computing) or to pacc (ptime1: the pump).
+ptime0: ldy #0
+        .byte $2C               ; (skips the next instruction)
+ptime1: ldy #2
+        jsr readt
+        sta tnw+1
+        stx tnw
+        sec
+        lda tseg
+        sbc tnw
+        tax
+        lda tseg+1
+        sbc tnw+1
+        pha
+        clc
+        txa
+        adc cacc,y
+        sta cacc,y
+        pla
+        adc cacc+1,y
+        sta cacc+1,y
+        lda tnw
+        sta tseg
+        lda tnw+1
+        sta tseg+1
         rts
 
 ; Show screen 'draw' and draw into the other. The VDC takes the new start
@@ -1750,6 +2260,8 @@ modetxt:
 MODETXT: .byte 18, 21, 14, 19, 32, 32   ; "RUNS  "
         .byte 23, 1, 9, 20, 32, 32      ; "WAIT  "
         .byte 14, 15, 23, 1, 9, 20      ; "NOWAIT"
+        .byte 2, 12, 1, 14, 11, 32      ; "BLANK "
+        .byte 2, 12, 1, 14, 11, 43      ; "BLANK+"
 
 ; num -> DIGITS (five screen codes)
 todec:  ldx #0
@@ -1806,6 +2318,9 @@ newgame:
         sta cool
         sta flash
         sta hurt
+        sta secs
+        sta secs+1
+        sta swph
         ldx #MAXOBJ-1
 :       lda OBJXL0,x
         sta OBJXL,x
@@ -1847,6 +2362,9 @@ restart:
 
 ; message A (0 none) on the bottom HUD row of both screens
 message:
+        pha
+        jsr drain               ; (BLANK mode: the VDC is the pump's)
+        pla
         tax
         lda draw
         pha
@@ -1911,6 +2429,17 @@ gamenums:
         lda DIGITS+4
         ora #$80
         sta HUDNUM+25
+        lda secs
+        sta num
+        lda secs+1
+        sta num+1
+        jsr todec
+        ldx #3
+:       lda DIGITS+1,x
+        ora #$80
+        sta HUDNUM+26,x
+        dex
+        bpl :-
         rts
 num3:   sta num
         lda #0
@@ -1948,10 +2477,10 @@ shoot:  lda cool
 :       lda act
         and #$40
         bne :+
+        sta lastspc             ; let go: the gun can fire again
         rts
-:       lda cool
-        ora ammo                ; ammo 0 ... see below
-        lda cool
+:       lda lastspc             ; still held since the game started
+        ora cool
         beq :+
         rts
 :       lda ammo
@@ -1993,10 +2522,10 @@ shoot:  lda cool
         bne @nx
         cpx sw
         bcs @nx
-        ldx VOB,y               ; a hit
+        ldx VOB,y               ; a hit, on a drone (not an explosion)
         lda OBJT,x
-        cmp #1
-        bne @no
+        cmp #2
+        beq @no
         dec OBJHP,x
         bne @no
         lda #2                  ; boom
@@ -2007,21 +2536,30 @@ shoot:  lda cool
         jsr snd_boom
         lda left
         bne @no
+        lda #$40                ; the station is clear
+        sta lastspc
         lda #2
         sta state
-        lda #$40
-        sta lastspc
         jmp message
 @nx:    ldx sortn
         jmp @h
 @no:    rts
 
 drawweapon:
-        ldx #0
-        lda flash
+        lda state               ; the title instead, on the title
+        cmp #3
+        bne :+
+        jmp drawtitle
+:       lda swph                ; the sway: the picture, half a cell over
+        lsr a
+        tay
+        ldx SWPIC,y
+        lda flash               ; ... or the flash
         beq :+
         ldx #1
-:       lda WPCL,x
+:       lda WPWT,x
+        sta sw
+        lda WPCL,x
         sta spp
         lda WPCH,x
         sta spp+1
@@ -2029,11 +2567,11 @@ drawweapon:
         sta sqp
         lda WPAH,x
         sta sqp+1
-        lda #WPW
-        sta sw
         lda #WPH
         sta sh
-        lda #VW/2 - WPW/2
+        clc
+        lda SWCOL,y
+        adc #VW/2 - WPW/2
         sta scol
         lda #0
         sta scol+1
@@ -2042,10 +2580,56 @@ drawweapon:
         lda #255
         sta shs
         jmp drawimg
-WPCL:   .byte <WPC0, <WPC1
-WPCH:   .byte >WPC0, >WPC1
-WPAL:   .byte <WPA0, <WPA1
-WPAH:   .byte >WPA0, >WPA1
+; the colours that change with time (gen.py: pal_frame)
+animate:
+        lda frames
+        ldx animoff
+        beq :+
+        lda #0
+:       and #31
+        sta anim
+        tay
+        .repeat NPF, e
+        lda ANIMT + e*32,y
+        sta PAL + .ident(.sprintf("PF%d", e))
+        .endrepeat
+        rts
+
+; the title's pictures (gen.py: TITLE), in front of everything
+drawtitle:
+        ldx #0
+@p:     stx aio
+        lda TTLCL,x
+        sta spp
+        lda TTLCH,x
+        sta spp+1
+        lda TTLAL,x
+        sta sqp
+        lda TTLAH,x
+        sta sqp+1
+        lda TTLW,x
+        sta sw
+        lda TTLH,x
+        sta sh
+        lda TTLC,x
+        sta scol
+        lda TTLR,x
+        sta srow
+        lda #0
+        sta scol+1
+        lda #255
+        sta shs
+        jsr drawimg
+        ldx aio
+        inx
+        cpx #NTITLE
+        bne @p
+        rts
+
+WPCL:   .byte <WPC0, <WPC1, <WPC2
+WPCH:   .byte >WPC0, >WPC1, >WPC2
+WPAL:   .byte <WPA0, <WPA1, <WPA2
+WPAH:   .byte >WPA0, >WPA1, >WPA2
 
 ; Objects: explosions burn out; drones wake up near the player, come at
 ; him and fire now and then
@@ -2060,10 +2644,15 @@ objupd:
         lda #0
         sta OBJT,x
         jmp @next
-@drone: cmp #1
+@drone: cmp #1                  ; a drone, or a heavy one
+        beq @ai
+        cmp #3
+        bne @next
+@ai:    lda state
         bne @next
         jsr droneai
-@next:  ldx aio
+@next:  jsr pump                ; (BLANK: nor to the drones' moves)
+        ldx aio
         dex
         bpl @o
         rts
@@ -2248,16 +2837,16 @@ damage: sta t1
 :       rts
 
 ; the VDC background goes red while the player is hurt
-hurtfx: ldx #26
+hurtcol:                        ; A = the background colour of this frame
         lda hurt
         beq :+
         dec hurt
         lda #8                  ; dark red
-        jmp vdcw
+        rts
 :       lda flash               ; a dark grey flash when the gun fires
         beq :+
         lda #1
-:       jmp vdcw
+:       rts
 
 ; Sound: one voice each. A sound starts with the gate on; the next frame
 ; lets it go (the envelope decays by itself).
@@ -2379,20 +2968,21 @@ input:
         beq :+
         lda #$20
         jsr setact
-:       lda k0                  ; F1, on the press: wait for the VDC or not
+:       lda k0                  ; F1, on the press: the next VDC mode
         and #$10
-        tax
-        beq @nof1
         cmp lastf1
-        beq @nof1
+        sta lastf1
+        beq @spc
+        tax
+        beq @spc
+        jsr drain               ; (BLANK: the frame on its way goes out first)
         ldy xmode
         iny
-        cpy #3
+        cpy #5
         bcc :+
         ldy #0
 :       sty xmode
         jsr modetxt
-@nof1:  stx lastf1
 @spc:   rts
 
 setact: ora act
@@ -2417,7 +3007,22 @@ krow:   sta $DC00               ; A = keys down in that row (bits set)
         rts
 
 move:
-        lda act
+        lda act                 ; the gun sways while walking, and comes
+        and #$33                ; back to the middle the short way
+        beq @still
+        inc swph
+        bne @swm
+@still: lda swph
+        beq @swd
+        cmp #8
+        bcs @back
+        dec swph
+        jmp @swd
+@back:  inc swph
+@swm:   lda swph
+        and #15
+        sta swph
+@swd:   lda act
         and #4
         beq :+
         sec
@@ -2623,3 +3228,6 @@ solid:  stx tp                  ; A = MAP[Y * 32 + X], Z set if open; X, Y kept
         ldy digit
         cmp #0
         rts
+
+        .code                   ; the RAM both banks share ends at $4000
+        .assert * <= $4000, error, "the code must end below $4000"

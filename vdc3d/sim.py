@@ -26,6 +26,10 @@ def machine():
     load = PRG[0] | PRG[1] << 8
     for i, b in enumerate(PRG[2:]):
         mem[load + i] = b
+    for i in range(256):            # the palette, as the start sets it
+        mem[L["PAL"] + i] = i
+    mem[L["animoff"]] = 1           # its animated colours at phase 0
+    call(mpu, L["animate"])
     call(mpu, L["newgame"])         # the objects' working copies
     return mpu
 

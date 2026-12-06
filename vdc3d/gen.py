@@ -14,6 +14,7 @@ Units:
 """
 import math
 import os
+import sys
 
 ANG = 2048
 VW, VH = 80, 20                  # the view, in characters: one ray a column
@@ -168,9 +169,27 @@ def char_rows(code):
     return rows
 
 
-VCHARS = []
-for code in range(256):
-    VCHARS += (char_rows(code) if code < 128 else [0] * 8) + [0] * 8
+VCHARS = []                     # 8 lines a character; the VDC's other 8 are blank
+for code in range(128):
+    VCHARS += char_rows(code)
+
+# The trim: a raised line (a full line, a blank one under it) across the
+# walls at half their half-height, above and below the horizon, so walls
+# show their perspective. A full wall character with the line at line j:
+# alternate set TRIM0 + pattern * 8 + j.
+TRIM0 = 224
+TRIMMIN = 16                    # walls lower than this have no trim
+
+
+def trim_rows(p, j):
+    rows = [PATTERNS[p][line & 1] for line in range(8)]
+    rows[j] = 0xFF
+    if j < 7:
+        rows[j + 1] = 0
+    return rows
+
+
+TRIMCH = [v for p in range(4) for j in range(8) for v in trim_rows(p, j)]
 
 # --- the HUD (rows 20-24, main character set) -------------------------------
 
@@ -185,7 +204,7 @@ def sc(text):
 
 HUD_LINES = [
     (1, "\x40" * 80),
-    (13, "  HEALTH 100      AMMO 050      DRONES 08"),
+    (13, "  HEALTH 100      AMMO 050      DRONES 08      TIME 0000"),
     (14, "  FPS 00     RAYS 00000 US     VDC 00000 US     F1 MODE: RUNS  "),
     (6, "  W/S MOVE   A/D TURN   Q/E STRAFE   SPACE FIRE   F1 VDC MODE"),
     (15, ""),
@@ -204,9 +223,11 @@ _row = HUD_LINES[1][1]
 HUD_HP = 80 + _row.index("HEALTH") + 7
 HUD_AMMO = 80 + _row.index("AMMO") + 5
 HUD_LEFT = 80 + _row.index("DRONES") + 7
+HUD_TIME = 80 + _row.index("TIME") + 5
 HUD_MSG = 320 + 2
 MESSAGES = ["", "YOU ARE DEAD.  PRESS SPACE TO TRY AGAIN.",
-            "STATION CLEAR!  EVERY DRONE IS DOWN.  PRESS SPACE TO PLAY AGAIN."]
+            "STATION CLEAR!  EVERY DRONE IS DOWN.  PRESS SPACE TO PLAY AGAIN.",
+            "PRESS SPACE OR FIRE TO START."]
 MSGS = []
 for m in MESSAGES:
     MSGS += [0x80 | c for c in sc(m.ljust(76))]
@@ -220,22 +241,84 @@ SIZES = [2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48]
 DRONE_D = 0.55          # the drone's diameter, in cells
 
 
+# --- colour animation ---------------------------------------------------------
+# Sprite attributes go through a palette page (PAL, 256 bytes of RAM) as they
+# are drawn. Colours 0-15 map to themselves; the indices from 16 on are the
+# animated colours, set every frame from the frame counter (anim, 0-31) or
+# for each object as it is drawn.
+P_BAND_A, P_BAND_B, P_EYE, P_CORE, P_TIP = 16, 17, 18, 19, 20   # the drone
+P_BOOM = 21                     # 21-24: the explosion, heart to edge
+P_LOGO = 25                     # 25-30: the logo's rows
+P_FLASH = 31                    # 31, 32: the muzzle flash's two colours
+NPAL = 33
+LOGO_ROWS = 6
+
+
+def pal_frame(anim):
+    """The animated colours set once a frame, anim = frame counter & 31."""
+    q = (anim >> 2) & 3
+    p = {P_BAND_A: (7, 3)[q & 1], P_BAND_B: (3, 7)[q & 1],     # lights round the band
+         P_TIP: 13 if q == 0 else 1,                           # the antenna blinks
+         P_FLASH: (13, 15)[anim & 1], P_FLASH + 1: (15, 13)[anim & 1]}
+    hl = (anim >> 1) & 15                                       # a light down the logo
+    for r in range(LOGO_ROWS):
+        p[P_LOGO + r] = 15 if r == hl else 7 if abs(r - hl) == 1 or r < 2 else 6
+    return p
+
+
+PFRAME = sorted(pal_frame(0))   # the indices set once a frame
+EYES = [(6, 7), (9, 15)]        # a drone's eye (ring, heart): asleep, awake
+BOOM_FADE = [(9, 8, 1, 1), (9, 8, 1, 1), (12, 9, 8, 1), (13, 12, 9, 8), (13, 12, 9, 8),
+             (15, 13, 12, 9), (15, 13, 12, 9)]     # by frames left, 0-6: heart to edge
+
+
+def pal_object(t, aw=0, tm=0):
+    """The colours set for each object as it is drawn."""
+    if t != 2:                                      # the drones
+        return {P_EYE: EYES[aw][0], P_CORE: EYES[aw][1]}
+    return {P_BOOM + i: c for i, c in enumerate(BOOM_FADE[tm])}
+
+
 def drone(u, v):
-    """The maintenance drone: a grey sphere, a cyan band, one red eye."""
+    """The maintenance drone: a grey sphere, a band of lights, one eye."""
     du, dv = u - 0.5, v - 0.5
     r = math.hypot(du, dv)
     if abs(du) < 0.035 and 0.0 <= v < 0.1:
-        return 15                                   # antenna
+        return P_TIP                                # antenna
     if r > 0.42:
         return None
     if r < 0.15:
-        return 15 if r < 0.06 else 9                # the eye
+        return P_CORE if r < 0.06 else P_EYE        # the eye
     if abs(dv) < 0.06:
-        return 7                                    # the band
+        return (P_BAND_A, P_BAND_B)[int(u * 8) & 1]  # the band
     return 14 if dv < 0.12 else 1
 
 
-COLOUR_PRIORITY = [15, 9, 7, 14, 1, 13, 12]
+def heavy(u, v):
+    """The heavy drone: armoured, dark, a bar of lights above and below the
+    eye and down its flanks (after an SDXL sketch, seed 6, redrawn in large
+    areas for one colour a cell)."""
+    du, dv = u - 0.5, v - 0.5
+    r = math.hypot(du, dv)
+    if abs(du) < 0.05 and -0.5 <= dv < -0.41:
+        return P_TIP if dv < -0.46 else 1           # a fin, its light on top
+    if r > 0.43:
+        return None
+    if r < 0.15:
+        return P_CORE if r < 0.06 else P_EYE        # the eye
+    if abs(du) < 0.15 and -0.35 < dv < -0.24:
+        return P_BAND_A                             # the light bar above
+    if abs(du) < 0.11 and 0.24 < dv < 0.34:
+        return P_BAND_B                             # ... and below
+    if 0.31 < abs(du) < 0.40 and abs(dv) < 0.11:
+        return P_BAND_A if du < 0 else P_BAND_B     # the flanks
+    if r > 0.30 and du + dv < -0.38:
+        return 14                                   # light on the armour, top left
+    return 1
+
+
+COLOUR_PRIORITY = [P_CORE, P_TIP, P_EYE, P_BAND_A, P_BAND_B, 14, 1,
+                   P_BOOM, P_BOOM + 3, P_BOOM + 1, P_BOOM + 2]
 
 
 def mosaic(art, size):
@@ -267,14 +350,45 @@ def explosion(u, v):
     if r > edge:
         return None
     if r < 0.1:
-        return 15
+        return P_BOOM
     if r < 0.2:
-        return 13
-    return 12 if r < edge - 0.08 else 9
+        return P_BOOM + 1
+    return P_BOOM + 2 if r < edge - 0.08 else P_BOOM + 3
 
 
-SPRITE_ARTS = [drone, explosion]     # by object type - 1
-SPR = [mosaic(art, n) for art in SPRITE_ARTS for n in SIZES]
+# A picture in art/ (drone.png, explosion.png) takes the place of the drawn
+# one: img2mosaic.py turns it into every size, and its colours become the
+# animated ones (art_remap). Without the file, the art above.
+ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "art")
+ART_KEEP = {"drone": [9, 13], "explosion": [15, 13], "heavy": [9, 13]}
+ART_OPTS = {"dark_to": 1, "bg_tol": 20,  # dark outlines stay; a tight backdrop,
+            "shadow": 0.35, "smooth": True,      # its shadow dropped; no speckle
+            "aspect": None}                      # round on the screen, not in blocks
+
+
+def art_remap(name):
+    """A picture's plain colours -> the palette indices the game animates."""
+    if name in ("drone", "heavy"):
+        def remap(c, x, y):
+            if c in (3, 6, 7):                          # cyan: lights in turn
+                return (P_BAND_A, P_BAND_B)[(x >> 1) & 1]
+            return {9: P_EYE, 13: P_TIP}.get(c, c)      # red: the eye, asleep or awake
+        return remap
+    return lambda c, x, y: {15: P_BOOM, 13: P_BOOM + 1, 12: P_BOOM + 2,
+                            9: P_BOOM + 3, 8: P_BOOM + 3}.get(c, c)
+
+
+def sprite(name, art):
+    path = os.path.join(ART, name + ".png")
+    if not os.path.exists(path):
+        return [mosaic(art, n) for n in SIZES]
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    import img2mosaic
+    return img2mosaic.sizes(path, SIZES, "vdc", remap=art_remap(name), keep=ART_KEEP[name],
+                            **ART_OPTS)
+
+
+SPR = sprite("drone", drone) + sprite("explosion", explosion) + sprite("heavy", heavy)  # by type
 # half-height of a wall at the sprite's distance -> size index (255 = too small)
 SIZEIDX = []
 for h in range(128):
@@ -284,17 +398,20 @@ for h in range(128):
     else:
         SIZEIDX.append(min(range(len(SIZES)), key=lambda i: abs(math.log(SIZES[i] / want))))
 
-# the objects in the level: x, y (cells), type (1 = drone)
-OBJECTS = [(14.5, 13.0, 1), (17.5, 18.5, 1), (6.5, 6.5, 1), (16.0, 4.5, 1),
-           (24.5, 8.5, 1), (27.0, 21.0, 1), (9.0, 29.0, 1), (6.0, 16.0, 1)]
+# the objects in the level: x, y (cells), type (1 drone, 3 heavy drone)
+OBJECTS = [(14.5, 13.0, 1), (17.5, 18.5, 1), (6.5, 6.5, 3), (16.0, 4.5, 1),
+           (24.5, 8.5, 3), (27.0, 21.0, 1), (9.0, 29.0, 3), (6.0, 16.0, 1)]
+DRONES = (1, 3)
 MAXOBJ = 16
 OBJ = [(round(x * 256), round(y * 256), t) for x, y, t in OBJECTS]
 DRONE_HP = 3
+HEAVY_HP = 5
 BOOM_TIME = 6           # frames an explosion lasts
 
 # --- the weapon, drawn at the bottom of the view (blocks: 4 px x 2 lines) ---
-WPAL = {"W": 15, "G": 14, "D": 1, "C": 7, "c": 6, "Y": 13, "O": 12, "R": 9}
-WPRIO = [15, 13, 7, 6, 14, 1, 12, 9]
+WPAL = {"W": 15, "G": 14, "D": 1, "C": 7, "c": 6, "Y": 13, "O": 12, "R": 9,
+        "w": P_FLASH + 1, "y": P_FLASH}           # the flash's flickering colours
+WPRIO = [P_FLASH + 1, 15, P_FLASH, 13, 7, 6, 14, 1, 12, 9]
 _GUN = """
 ..........CC..........
 .........CWWC.........
@@ -314,14 +431,14 @@ _GUN = """
 ..DDDDDDDDDDDDDDDDDD..
 """
 _FLASH = """
-..........Y...........
-......Y...YY...Y......
-.......YY.WW.YY.......
-........YWWWWY........
-.....YYYWWWWWWYYY.....
-........YWWWWY........
-.......YY.WW.YY.......
-......Y..YWWY..Y......
+..........y...........
+......y...yy...y......
+.......yy.ww.yy.......
+........ywwwwy........
+.....yyywwwwwwyyy.....
+........ywwwwy........
+.......yy.ww.yy.......
+......y..ywwy..y......
 """
 
 
@@ -352,10 +469,68 @@ def pack(g, prio=WPRIO, pal=WPAL):
 _blank = [list("." * 22) for _ in range(8)]
 WPN = [pack(_blank + grid(_GUN)),
        pack(grid(_FLASH) + [list("".join(r).replace("C", "W", 2)) if i < 2 else list(r)
-                             for i, r in enumerate(grid(_GUN))])]
+                             for i, r in enumerate(grid(_GUN))]),
+       pack([["."] + r for r in _blank + grid(_GUN)])]     # half a cell to the right
+# The gun sways while the player walks, half a cell a step (swph / 2):
+SWAY = [0, 1, 2, 1, 0, -1, -2, -1]                      # half-cells from the middle
+SWPIC = [2 if h & 1 else 0 for h in SWAY]               # the picture: 0 or 2 (shifted)
+SWCOL = [h >> 1 for h in SWAY]                          # whole columns
 
 MOVX = [round(math.cos(2 * math.pi * i / 256) * SPEED) & 255 for i in range(256)]
 MOVY = [round(math.sin(2 * math.pi * i / 256) * SPEED) & 255 for i in range(256)]
+
+
+# --- the title: pictures over the view, which turns slowly behind them ------
+# The logo is mosaic blocks (main set), the lines are the HUD font (alternate
+# set, opaque, so each line sits on a black band). Stored like the sprites:
+# column by column, code 0 = nothing drawn there.
+GLYPHS = {
+    "V": ["X...X", "X...X", "X...X", "X...X", ".X.X.", ".X.X.", "..X.."],
+    "D": ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
+    "C": [".XXXX", "X....", "X....", "X....", "X....", "X....", ".XXXX"],
+    "3": ["XXXX.", "....X", "....X", ".XXX.", "....X", "....X", "XXXX."],
+}
+LOGO_SCALE = 3                          # blocks a glyph pixel
+
+
+def logo(word):
+    s, gap = LOGO_SCALE, LOGO_SCALE
+    width = len(word) * 5 * s + (len(word) - 1) * gap
+    blocks = [[0] * width for _ in range(7 * s)]
+    for i, ch in enumerate(word):
+        for y, line in enumerate(GLYPHS[ch]):
+            for x, px in enumerate(line):
+                if px == "X":
+                    for by in range(s):
+                        for bx in range(s):
+                            blocks[y * s + by][i * (5 * s + gap) + x * s + bx] = 1
+    w, h = (width + 1) // 2, (7 * s + 3) // 4
+    top = (h * 4 - 7 * s) // 2
+    codes, attrs = [], []
+    for cx in range(w):
+        for cy in range(h):
+            code = 0
+            for r in range(4):
+                for c in range(2):
+                    y, x = cy * 4 + r - top, cx * 2 + c
+                    if 0 <= y < 7 * s and x < width and blocks[y][x]:
+                        code |= 1 << (2 * r + c)
+            codes.append(code)
+            attrs.append(P_LOGO + cy)       # a palette index a cell row
+    return w, h, codes, attrs
+
+
+def text_line(text, colour):
+    text = f" {text} "
+    return len(text), 1, [0x80 | c for c in sc(text)], [0x80 | colour] * len(text)
+
+
+_logo = logo("VDC3D")
+TITLE = [   # (picture, first row)
+    (_logo, 1),
+    (text_line("THE STATION'S MAINTENANCE DRONES HAVE TURNED HOSTILE.", 15), 14),
+    (text_line(f"TAKE DOWN ALL {sum(1 for o in OBJECTS if o[2] in (1, 3))} OF THEM.", 13), 16),
+]
 
 
 # --- output -------------------------------------------------------------------
@@ -375,7 +550,8 @@ def main():
         ("SQ1L", [v & 255 for v in SQ1]), ("SQ1H", [v >> 8 for v in SQ1]),
         ("SQ2L", [v & 255 for v in SQ2]), ("SQ2H", [v >> 8 for v in SQ2]),
         ("RECIP", RECIP), ("CORR", [v for row in CORR for v in row]),
-        ("SHADE", SHADE), ("TMPL", TMPL), ("VCHARS", VCHARS), ("COS8", COS8),
+        ("SHADE", SHADE), ("VCHARS", VCHARS), ("COS8", COS8),     # (TMPL: ref.py's only)
+        ("TRIMCH", TRIMCH),
     ]
     small = [
         ("COLL", [a & 255 for a in COLANG]), ("COLH", [a >> 8 for a in COLANG]),
@@ -383,7 +559,10 @@ def main():
         ("MOVX", MOVX), ("MOVY", MOVY), ("HUDS", HUDS), ("HUDA", HUDA),
         ("SIZEIDX", SIZEIDX), ("SPW", [w for w, _, _, _ in SPR]), ("SPH", [h for _, h, _, _ in SPR]),
         ("WPC0", WPN[0][2]), ("WPA0", WPN[0][3]), ("WPC1", WPN[1][2]), ("WPA1", WPN[1][3]),
-        ("OBJHP0", [DRONE_HP if o[2] == 1 else 0 for o in OBJ] + [0] * (MAXOBJ - len(OBJ))),
+        ("WPC2", WPN[2][2]), ("WPA2", WPN[2][3]), ("WPWT", [p[0] for p in WPN]),
+        ("SWPIC", SWPIC), ("SWCOL", [c & 255 for c in SWCOL]),
+        ("OBJHP0", [{1: DRONE_HP, 3: HEAVY_HP}.get(o[2], 0) for o in OBJ] +
+         [0] * (MAXOBJ - len(OBJ))),
         ("SPCODES", [c for _, _, cs, _ in SPR for c in cs]),
         ("SPATTRS", [a for _, _, _, at in SPR for a in at]),
         ("OBJXL0", [o[0] & 255 for o in OBJ] + [0] * (MAXOBJ - len(OBJ))),
@@ -392,6 +571,13 @@ def main():
         ("OBJYH0", [o[1] >> 8 for o in OBJ] + [0] * (MAXOBJ - len(OBJ))),
         ("OBJT0", [o[2] for o in OBJ] + [0] * (MAXOBJ - len(OBJ))),
         ("MSGS", MSGS),
+        ("TTLW", [p[0] for p, _ in TITLE]), ("TTLH", [p[1] for p, _ in TITLE]),
+        ("TTLC", [(VW - p[0]) // 2 for p, _ in TITLE]), ("TTLR", [r for _, r in TITLE]),
+        ("TITLEC", [c for p, _ in TITLE for c in p[2]]),
+        ("TITLEA", [a for p, _ in TITLE for a in p[3]]),
+        ("ANIMT", [pal_frame(a)[e] for e in PFRAME for a in range(32)]),
+        ("EYEPAL", [c for e in EYES for c in e]),
+        ("BOOMPAL", [c for f in BOOM_FADE for c in f]),
     ]
     offs, o = [], 0
     for w, h, _, _ in SPR:
@@ -399,7 +585,8 @@ def main():
         o += w * h
     with open(os.path.join(here, "tables.s"), "w") as f:
         f.write("; generated by gen.py - do not edit\n")
-        names = [n for n, _ in tables + small] + ["SPCL", "SPCH", "SPAL", "SPAH"]
+        names = [n for n, _ in tables + small] + ["SPCL", "SPCH", "SPAL", "SPAH",
+                                                  "TTLCL", "TTLCH", "TTLAL", "TTLAH"]
         f.write("        .export " + ", ".join(names) + "\n")
         f.write('        .segment "TABLES"\n')
         for name, data in tables:
@@ -416,18 +603,28 @@ def main():
         for t, arr in (("SPCL", "<(SPCODES"), ("SPCH", ">(SPCODES"), ("SPAL", "<(SPATTRS"),
                        ("SPAH", ">(SPATTRS")):
             f.write(f"{t}:\n" + "".join(f"        .byte {arr} + {x})\n" for x in offs))
+        toffs, o = [], 0
+        for p, _ in TITLE:
+            toffs.append(o)
+            o += p[0] * p[1]
+        for t, arr in (("TTLCL", "<(TITLEC"), ("TTLCH", ">(TITLEC"), ("TTLAL", "<(TITLEA"),
+                       ("TTLAH", ">(TITLEA")):
+            f.write(f"{t}:\n" + "".join(f"        .byte {arr} + {x})\n" for x in toffs))
     consts = dict(VW=VW, VH=VH, HHMAX=HHMAX, SEAMMIN=SEAMMIN, TURN=TURN, RADIUS=RADIUS,
                   START_X=START[0], START_Y=START[1], START_A=START[2],
                   HUD_FPS=HUD_FPS, HUD_RAY=HUD_RAY, HUD_VDC=HUD_VDC, HUD_MODE=HUD_MODE,
                   MAXOBJ=MAXOBJ, NSIZES=len(SIZES), WPW=WPN[0][0], WPH=WPN[0][1],
                   BOOM_TIME=BOOM_TIME, HUD_HP=HUD_HP, HUD_AMMO=HUD_AMMO, HUD_LEFT=HUD_LEFT,
-                  HUD_MSG=HUD_MSG, NDRONES=sum(1 for o in OBJ if o[2] == 1))
+                  HUD_MSG=HUD_MSG, NDRONES=sum(1 for o in OBJ if o[2] in DRONES),
+                  HUD_TIME=HUD_TIME, NTITLE=len(TITLE), TRIM0=TRIM0, TRIMMIN=TRIMMIN,
+                  NPAL=NPAL, P_EYE=P_EYE, P_CORE=P_CORE, P_BOOM=P_BOOM, NPF=len(PFRAME),
+                  **{f"PF{i}": e for i, e in enumerate(PFRAME)})
     with open(os.path.join(here, "tables.inc"), "w") as f:
         f.write("; generated by gen.py - do not edit\n")
         for k, v in consts.items():
             f.write(f"{k} = {v}\n")
         f.write("        .import " + ", ".join(n for n, _ in tables + small) + "\n")
-        f.write("        .import SPCL, SPCH, SPAL, SPAH\n")
+        f.write("        .import SPCL, SPCH, SPAL, SPAH, TTLCL, TTLCH, TTLAL, TTLAH\n")
     size = sum(len(d) for _, d in tables + small)
     print(f"tables: {size} bytes")
 

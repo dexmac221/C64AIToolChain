@@ -62,6 +62,8 @@ def main():
     px, py = round(x * 256), round(y * 256)
     data = [px & 255, px >> 8, py & 255, py >> 8, a & 255, a >> 8]
     mon(port, ["> 033c 80"])          # ignore keyboard and joystick
+    if "animoff" in L:                # the colours at phase 0, as ref.py's
+        mon(port, [f"> {L['animoff']:04x} 01"])
     mon(port, [f"> {L['posx']:04x} " + " ".join(f"{v:02x}" for v in data)])
     time.sleep(1.0)
     tmp = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
