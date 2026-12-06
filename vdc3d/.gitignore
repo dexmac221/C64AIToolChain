@@ -1,0 +1,6 @@
+*.o
+*.map
+*.lbl
+tables.s
+tables.inc
+__pycache__/
