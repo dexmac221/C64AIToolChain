@@ -1,0 +1,8 @@
+{
+  "name": "c64aitoolchain-retropixels",
+  "private": true,
+  "description": "retropixels (MIT, micheldebree) pinned for the toolchain; see ../../retro.py",
+  "dependencies": {
+    "retropixels": "0.9.11"
+  }
+}

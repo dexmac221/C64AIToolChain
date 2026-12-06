@@ -44,3 +44,7 @@ vice.log.*
 !deep_signal/evidence/final/*.png
 !deep_signal/evidence/controls/*.png
 !deep_signal/evidence/directions/scan-04750.png
+
+# Node tools installed for the toolchain (see tools/retropixels/package.json)
+node_modules/
+tools/retropixels/package-lock.json

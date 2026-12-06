@@ -350,6 +350,84 @@ survives 12×21 is a bold shape with real tonal structure; realistic figures,
 spread wings and heraldry arrive as mush, whatever generated or drew them. See
 [img2sprite_examples.png](articles/img2sprite_examples.png).
 
+### `img2mosaic.py`
+The same job for character-mode pictures: any image into mosaic characters,
+one colour per cell, each cell split into blocks that are on or off. Two
+targets: `vdc`, the C128's 80-column VDC with VDC3D's 256 mosaic characters
+(2×4 blocks a cell, the 16 RGBI colours), and `c64`, PETSCII's quarter blocks
+(2×2 a cell, the 16 screen codes read from the character ROM, colour RAM on
+`$D021`). It masks the subject (transparency, or the corners' colour flooded
+in from the edges, so a highlight the colour of the backdrop survives), keeps
+the aspect the screen shows, quantises every block with a "redmean" colour
+distance, and gives each cell the colour that is wrong by the least over its
+blocks — unless the cell holds a `--keep` colour, which always wins: eyes and
+lights are what make a small sprite read. With `--pattern` the colour and the
+blocks are chosen together, as bitmap converters do with their two colours a
+cell: a block is on only where it is nearer the cell's colour than the
+background, so dark outlines stay dark and shading becomes a pattern.
+`--shadow` also drops the backdrop's shadow, `--smooth` lone odd cells.
+There are well-tested converters for the C64's own modes - [retropixels](https://github.com/micheldebree/retropixels),
+[png2prg](https://github.com/staD020/png2prg) (bitmaps, charsets, PETSCII,
+sprites) - and none for the VDC; this one borrows their idea for its
+one-colour cells.
+
+```bash
+./img2mosaic.py drone.png --sizes 8,16,24,32,48 --square --keep 9,15 --preview /tmp/d.png
+./img2mosaic.py logo.png --target c64 --cells 40x10 --c logo.h --name LOGO
+./img2mosaic.py boss.png --blocks 64x0 --asm boss.s --colmajor
+```
+
+Output: a preview at 4:3 (PETSCII drawn from the real ROM), ca65 source, a C
+header for cc65, JSON. It is exact on exact pictures (`tests/test_img2mosaic.py`
+round-trips random mosaics of both targets through a rendered image), and made
+for pictures from an image generator: ask for a strong silhouette, flat
+colours and a plain background, because 2×4 blocks keep the shape and a few
+colour areas, not the detail. VDC3D picks up `vdc3d/art/drone.png` through it
+(see [vdc3d/README.md](vdc3d/README.md)).
+
+### `retro.py`
+[retropixels](https://github.com/micheldebree/retropixels) (Michel de Bree,
+MIT) inside the toolchain: pictures into C64 sprites and C64 bitmaps with a
+perceptual colour space, Bayer dithering and the usual palettes, choosing the
+colours itself. It is pinned in `tools/retropixels` (`cd tools/retropixels &&
+npm install`; the project was archived in 2026, the npm package works). In
+front, the subject is masked as `img2mosaic.py` does (`--shadow` for an image
+generator's backdrop shadow); behind, sprites come back as the ASCII rows the
+games' `assetgen.py` eat, with the colours it chose, and bitmaps as Koala /
+Art Studio files or, with `--prg`, a C64 program that shows the picture.
+
+```bash
+./retro.py bitmap title.png --keep-bg --prg /tmp/title.prg   # x64sc /tmp/title.prg
+./retro.py bitmap title.png --out title.kla --preview /tmp/t.png
+./retro.py sprite wasp.png --name WASP1 --shadow 0.35 --ascii /tmp/w.txt --preview /tmp/w.png
+```
+
+Where it pays: whole pictures. A 160×200 Koala made from an image generator's
+landscape looks like a C64 title screen. Where it does not: a 12×21 sprite
+from the same generator comes out as mush, and retropixels can't be told a
+game's fixed `$D025`/`$D026` (`img2sprite.py` can). It also fails on pictures
+of fewer than three colours (a bug in 0.9.11; `retro.py` says so).
+
+### `comfygen.py`
+Pictures from a ComfyUI server, for when nobody draws: it takes a workflow
+saved in ComfyUI's interface, turns it into the API format with the server's
+own node definitions (widgets to inputs, seed controls skipped, notes dropped,
+bypassed nodes passed through), puts in a prompt and a seed, queues one job a
+seed and downloads what the SaveImage nodes wrote. The server is left as it
+is: only its queue gets work.
+
+```bash
+export COMFYUI_URL=http://host:8188
+./comfygen.py --workflow PixelArtXL --seeds 1-8 --out /tmp/drone \
+    --prompt "pixel art, a floating robot drone, minimalist, large simple shapes" \
+    --negative "3d render, realistic, detailed, shadow"
+./comfygen.py --workflow PixelArtXL --dump        # the API form, to check
+```
+
+Then `img2mosaic.py` or `img2sprite.py`. What helps at 2×4 or 12×21: ask
+for few large shapes and no shadow, and keep the subject filling the frame;
+pixel-art models like panels and small lights, which become noise.
+
 ### `assetsheet.py`
 The other direction, and the more useful one. Art authored as ASCII inside a
 game's `assetgen.py` is only ever seen 21 pixels tall inside a screenshot —
