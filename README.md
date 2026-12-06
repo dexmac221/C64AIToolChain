@@ -32,6 +32,16 @@ A Christmas card for a PAL Commodore 64: a multicolour bitmap tree drawn by a pr
 
 ---
 
+### 🛰️ VDC3D — *Claude Code (Opus 5.5, then Fable 5.2)*
+
+<p align="center">
+  <img src="vdc3d/vdc3d_demo.gif" alt="VDC3D: the title over the turning view, then a game - two drones shot down in the hall, a walk into the east wing" width="640">
+</p>
+
+A first-person shooter for the Commodore 128's 80-column screen, with the CPU at 2 MHz: a derelict orbital station and eight hostile drones. The VDC chip has no sprites and a slow bitmap, so the view is 80×20 redefined characters: wall columns with their edge to the scan line, four dither densities, a colour for every cell, and enemies made of the 256 characters of 2×4 blocks, scaled to 13 sizes. A frame is drawn in one RAM bank while the frame before goes to the VDC from the other, in the vertical blank only. The floor's tiles come from the rays themselves (every line a ray crosses on its way to a wall), and a ray is cast for every other column only: the column between takes the mean of its neighbours where they hit the same wall. That is 10 to 13 frames a second in x128; the speed of a real VDC is still to be measured. The 6502 renderer is checked byte for byte against one in Python, and the whole program runs in a small C128 model for the tests, which also filmed this GIF with a bot on the joystick. Opus 5.5 built the engine and the game; Fable 5.2 added the floor and halved the rays. The human asked for "a simple floor with a few lines", and after playing it: "much better". [Game, renderer and measurements](vdc3d/README.md)
+
+---
+
 ### 🏺 NOBODY — *Claude Code (Opus 5.5)*
 
 <p align="center">

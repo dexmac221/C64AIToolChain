@@ -6,6 +6,15 @@ setting is a derelict orbital station; maintenance drones have turned
 hostile, and you clear the station of them. It is a prototype for finding
 the machine's limits: one level, one kind of enemy.
 
+<p align="center">
+  <img src="vdc3d_demo.gif" alt="VDC3D: the title over the turning view, then a game - a drone shot down in the hall, a second one behind the pillars, a walk into the east wing" width="640">
+</p>
+
+The film is the program itself, with a bot on the joystick, in the C128
+model the tests use (`film.py`, below): every frame the VDC shows, each for
+as long as it took - about 11 a second, which is also what x128 measures in
+this hall.
+
 ```
 x128 -autostart vdc3d.prg        (look at the 80-column window)
 ```
@@ -276,6 +285,7 @@ on a real VDC, not only in VICE.
 | `art/` | optional pictures that replace the drawn sprites (below) |
 | `c128sim.py` | a small C128 for the tests: py65's 6502, the two RAM banks behind the MMU, the VDC (registers, 16 KB, block fill and copy as VICE does them, the vertical blank from the cycle count), joystick, keyboard and timers |
 | `tests.py` | the tests (below) |
+| `film.py` | the GIF above, without an emulator: the program in `c128sim.py`, a bot on the joystick that turns to the drones, fires and walks from point to point, the VDC's screen drawn as `ref.py` draws it (`film.py OUT.gif`) |
 | `vdcbench.s` | the VDC benchmark (build: see `build.sh`) |
 | `build.sh` | builds `vdc3d.prg` and `vdcbench.prg` |
 
