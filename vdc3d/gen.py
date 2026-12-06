@@ -100,8 +100,9 @@ DY = [delta(abs(math.sin(2 * math.pi * a / ANG))) for a in range(ANG)]
 COLANG_S = [round(math.atan((c - (VW - 1) / 2) * 8 / DPX) * ANG / (2 * math.pi))
             for c in range(VW)]
 COLANG = [a & (ANG - 1) for a in COLANG_S]
-SQ1 = [(i * i) // 4 for i in range(512)]
-SQ2 = [((i - 255) ** 2) // 4 for i in range(512)]
+SQ1 = [(i * i) // 4 for i in range(512)]         # quarter squares: the program
+SQ2 = [((i - 255) ** 2) // 4 for i in range(512)]  # makes them at its start, at
+SQADDR = 0x1200                 # SQADDR: SQ1 low, SQ1 high, SQ2 low, SQ2 high
 RECIP = [min(127, round(K / (4 * i + 2))) for i in range(4096)]
 CORR = []   # 40 rows of 128: fisheye correction, column c and 79-c alike
 for c in range(VW // 2):
@@ -127,6 +128,18 @@ def shade(wtype, side, h):
     colour, pat = [(b, 0), (b, 1), (d, 0), (d, 1), (d, 2), (DGREY, 2), (DGREY, 3)][level(h, side)]
     return 0x80 | colour, pat * 32
 
+
+# The gun's flash lights the walls: for two frames a wall has the shade one
+# step brighter, the one of the half-height LIT[h]. Far walls stay as they are.
+LITMIN = 13
+
+
+def lit(h):
+    lv = level(h, 0)
+    return h if lv == 0 or h < LITMIN else LEVELS[lv - 1]
+
+
+LIT = [lit(h) for h in range(HHMAX + 1)]
 
 SHADE = [0] * 4096      # page (type*2+side): attributes at +h, bases at +128+h
 for t in range(8):
@@ -191,6 +204,46 @@ def trim_rows(p, j):
 
 TRIMCH = [v for p in range(4) for j in range(8) for v in trim_rows(p, j)]
 
+# --- the floor ---------------------------------------------------------------
+# On its way to a wall a ray crosses the lines between the map's cells. Each
+# crossing is a point of the floor's grid: at the half-height a wall there
+# would have, below the horizon. So the floor's tiles are drawn with one
+# character a crossing, a single line at the right height (the ceiling's the
+# same, mirrored), in the colour of the column's wall. The lines far away are
+# dotted. Alternate set FLOORCH0 + 8 * dotted + line.
+FLOORCH0 = 193
+FLFAR = 8                       # cells: no lines further than this (they
+                                # would all share the row under the horizon)
+FLDIST = 0x0700                 # the program's table of half-heights for the
+FLTAB = 12                      # distances from 1 cell to FLTAB (RECIP's):
+                                # the floor's and the walls'
+FLFADE = 14                     # lines nearer the horizon than this are dotted
+FLMODES = ["OFF ", "WIDE", "FINE", "BOTH"]      # F3: tiles of 2 cells, of 1,
+FLOORDEF = 1                                    # of 2 with the ceiling's
+FLOORCH = [0xFF if line == j else 0 for j in range(8) for line in range(8)] + \
+          [0xAA if line == j else 0 for j in range(8) for line in range(8)]
+
+
+def floor_cell(y):
+    """A line y scan lines below the horizon: (row, character); the row is
+    None when it is below the view."""
+    if y >= HHMAX:
+        return None, 0
+    return HALF + (y >> 3), FLOORCH0 + (8 if y < FLFADE else 0) + (y & 7)
+
+
+def ceil_cell(y):
+    """... and its mirror image above."""
+    if y >= HHMAX:
+        return None, 0
+    return HALF - 1 - (y >> 3), FLOORCH0 + (8 if y < FLFADE else 0) + 7 - (y & 7)
+
+
+def floor_lines(mode):
+    """(every n-th line, with the ceiling) for a floor mode."""
+    return (0, False) if mode == 0 else (1 if mode == 2 else 2, mode == 3)
+
+
 # --- the HUD (rows 20-24, main character set) -------------------------------
 
 
@@ -205,8 +258,8 @@ def sc(text):
 HUD_LINES = [
     (1, "\x40" * 80),
     (13, "  HEALTH 100      AMMO 050      DRONES 08      TIME 0000"),
-    (14, "  FPS 00     RAYS 00000 US     VDC 00000 US     F1 MODE: RUNS  "),
-    (6, "  W/S MOVE   A/D TURN   Q/E STRAFE   SPACE FIRE   F1 VDC MODE"),
+    (14, "  FPS 00    RAYS 00000 US    VDC 00000 US    F1 MODE: RUNS      F3 FLOOR: WIDE"),
+    (6, "  W/S MOVE   A/D TURN   Q/E STRAFE   SPACE FIRE   F1 VDC MODE   F3 FLOOR"),
     (15, ""),
 ]
 HUDS, HUDA = [], []
@@ -219,6 +272,7 @@ HUD_FPS = 160 + _row.index("FPS") + 4          # offsets from the HUD's first ce
 HUD_RAY = 160 + _row.index("RAYS") + 5
 HUD_VDC = 160 + _row.index("VDC") + 4
 HUD_MODE = 160 + _row.index("MODE:") + 6
+HUD_FLOOR = 160 + _row.index("FLOOR:") + 7
 _row = HUD_LINES[1][1]
 HUD_HP = 80 + _row.index("HEALTH") + 7
 HUD_AMMO = 80 + _row.index("AMMO") + 5
@@ -547,12 +601,12 @@ def main():
     tables = [
         ("MAP", MAP), ("DXL", [v & 255 for v in DX]), ("DXH", [v >> 8 for v in DX]),
         ("DYL", [v & 255 for v in DY]), ("DYH", [v >> 8 for v in DY]),
-        ("SQ1L", [v & 255 for v in SQ1]), ("SQ1H", [v >> 8 for v in SQ1]),
-        ("SQ2L", [v & 255 for v in SQ2]), ("SQ2H", [v >> 8 for v in SQ2]),
+        # (SQ1, SQ2: the program makes them at its start - sqinit)
         ("RECIP", RECIP), ("CORR", [v for row in CORR for v in row]),
         ("SHADE", SHADE), ("VCHARS", VCHARS), ("COS8", COS8),     # (TMPL: ref.py's only)
         ("TRIMCH", TRIMCH),
     ]
+    fl, ce = [floor_cell(y) for y in range(HHMAX + 1)], [ceil_cell(y) for y in range(HHMAX + 1)]
     small = [
         ("COLL", [a & 255 for a in COLANG]), ("COLH", [a >> 8 for a in COLANG]),
         ("CPL", [0] * VW), ("CPH", [0] * VW),       # filled in below, relative to CORR
@@ -578,6 +632,8 @@ def main():
         ("ANIMT", [pal_frame(a)[e] for e in PFRAME for a in range(32)]),
         ("EYEPAL", [c for e in EYES for c in e]),
         ("BOOMPAL", [c for f in BOOM_FADE for c in f]),
+        ("FLOORCH", FLOORCH), ("FLCH", [c for _, c in fl]), ("FLCT", [c for _, c in ce]),
+        ("FLTXT", [0x80 | c for m in FLMODES for c in sc(m)]), ("LIT", LIT),
     ]
     offs, o = [], 0
     for w, h, _, _ in SPR:
@@ -587,7 +643,9 @@ def main():
         f.write("; generated by gen.py - do not edit\n")
         names = [n for n, _ in tables + small] + ["SPCL", "SPCH", "SPAL", "SPAH",
                                                   "TTLCL", "TTLCH", "TTLAL", "TTLAH"]
+        names += ["FLRL", "FLRH", "FLTL", "FLTH"]
         f.write("        .export " + ", ".join(names) + "\n")
+        f.write("        .import BUF\n")
         f.write('        .segment "TABLES"\n')
         for name, data in tables:
             emit(f, name, data)
@@ -603,6 +661,13 @@ def main():
         for t, arr in (("SPCL", "<(SPCODES"), ("SPCH", ">(SPCODES"), ("SPAL", "<(SPATTRS"),
                        ("SPAH", ">(SPATTRS")):
             f.write(f"{t}:\n" + "".join(f"        .byte {arr} + {x})\n" for x in offs))
+        # the floor's and the ceiling's lines: the row of BUF for each height
+        # (below the view: the bytes after the view's, never shown)
+        for t, part, cells in (("FLRL", "<", fl), ("FLRH", ">", fl), ("FLTL", "<", ce),
+                               ("FLTH", ">", ce)):
+            f.write(f"{t}:\n" + "".join(
+                f"        .byte {part}(BUF + {VW * VH if r is None else r * VW})\n"
+                for r, _ in cells))
         toffs, o = [], 0
         for p, _ in TITLE:
             toffs.append(o)
@@ -618,6 +683,9 @@ def main():
                   HUD_MSG=HUD_MSG, NDRONES=sum(1 for o in OBJ if o[2] in DRONES),
                   HUD_TIME=HUD_TIME, NTITLE=len(TITLE), TRIM0=TRIM0, TRIMMIN=TRIMMIN,
                   NPAL=NPAL, P_EYE=P_EYE, P_CORE=P_CORE, P_BOOM=P_BOOM, NPF=len(PFRAME),
+                  FLOORCH0=FLOORCH0, FLFAR=FLFAR, FLTAB=FLTAB, FLOORDEF=FLOORDEF, HUD_FLOOR=HUD_FLOOR,
+                  FLDIST=FLDIST, SQ1L=SQADDR, SQ1H=SQADDR + 0x200, SQ2L=SQADDR + 0x400,
+                  SQ2H=SQADDR + 0x600,
                   **{f"PF{i}": e for i, e in enumerate(PFRAME)})
     with open(os.path.join(here, "tables.inc"), "w") as f:
         f.write("; generated by gen.py - do not edit\n")
@@ -625,6 +693,7 @@ def main():
             f.write(f"{k} = {v}\n")
         f.write("        .import " + ", ".join(n for n, _ in tables + small) + "\n")
         f.write("        .import SPCL, SPCH, SPAL, SPAH, TTLCL, TTLCH, TTLAL, TTLAH\n")
+        f.write("        .import FLRL, FLRH, FLTL, FLTH\n")
     size = sum(len(d) for _, d in tables + small)
     print(f"tables: {size} bytes")
 

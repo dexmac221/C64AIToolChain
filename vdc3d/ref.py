@@ -5,7 +5,8 @@ render() gives the 1600 screen codes and 80 attributes the C128 sends to the
 VDC for a pose, so a frame from x128 can be checked byte for byte; preview()
 draws a frame the way the VDC shows it.
 
-  ref.py X Y ANGLE OUT.png      (X, Y in cells, e.g. 11.5; ANGLE 0..2047)
+  ref.py X Y ANGLE OUT.png [FLOOR]   (X, Y in cells, e.g. 11.5; ANGLE 0..2047;
+                                      FLOOR 0-3: off, wide, fine, with the ceiling)
 """
 import sys
 
@@ -18,7 +19,16 @@ RGBI = [(0, 0, 0), (85, 85, 85), (0, 0, 170), (85, 85, 255), (0, 170, 0), (85, 2
         (255, 85, 255), (170, 85, 0), (255, 255, 85), (170, 170, 170), (255, 255, 255)]
 
 
-def render(px, py, ang):
+def render(px, py, ang, floor=None, lit=False):
+    """floor: gen.FLMODES' number (None: the default); lit: the gun's flash
+    lights the walls.
+
+    A ray is cast for every other column. The column between two rays that
+    hit the same face of the same block (and crossed the same lines of the
+    floor) needs none: the wall's edges and the floor's lines are straight on
+    the screen, so its heights are the mean of its neighbours'. Otherwise it
+    gets a ray of its own."""
+    every, ceiling = gen.floor_lines(gen.FLOORDEF if floor is None else floor)
     if px & 255 == 0:
         px += 1
     if py & 255 == 0:
@@ -26,12 +36,17 @@ def render(px, py, ang):
     fx, fy, mx0, my0 = px & 255, py & 255, px >> 8, py >> 8
     buf, attr = [0] * (gen.VW * gen.VH), [0] * gen.VW
     zbuf = [0] * gen.VW
-    lid, lside = None, None
+    last = [None, None]                 # the block and side of the column before
+    rays = []
 
     def mul(f, d):
         return (f * (d >> 8) + ((f * (d & 255)) >> 8)) & 0xFFFF
 
-    for c in range(gen.VW):
+    def cast(c):
+        """Column c's ray: (cell, block, side, half-height, the floor's lines
+        of each family - heights below the horizon, the nearest first - and
+        the number of the last line of each)."""
+        rays.append(c)
         a = (ang + gen.COLANG[c]) & (gen.ANG - 1)
         q = a >> 9
         xp, yp = q in (0, 3), q in (0, 1)
@@ -39,38 +54,83 @@ def render(px, py, ang):
         sx = mul(256 - fx if xp else fx, dx)
         sy = mul(256 - fy if yp else fy, dy)
         mx, my = mx0, my0
+        xs, ys, lastx, lasty = [], [], 0, 0
+        corr = gen.CORR[min(c, gen.VW - 1 - c)]
+
+        def noted(n, d):                # line n of its family, d away
+            return every and n % every == 0 and 256 <= d < gen.FLFAR * 256
+
         while True:
             if sx < sy:
                 mx += 1 if xp else -1
                 if gen.MAP[my * 32 + mx]:
                     side, dist = 0, sx
                     break
+                if noted(mx if xp else mx + 1, sx):
+                    xs.append(corr[gen.RECIP[sx >> 2]])
+                    lastx = mx
                 sx = (sx + dx) & 0xFFFF
             else:
                 my += 1 if yp else -1
                 if gen.MAP[my * 32 + mx]:
                     side, dist = 1, sy
                     break
+                if noted(my if yp else my + 1, sy):
+                    ys.append(corr[gen.RECIP[sy >> 2]])
+                    lasty = (my * 32) & 255
                 sy = (sy + dy) & 0xFFFF
-        cell = gen.MAP[my * 32 + mx]
-        he = gen.RECIP[min(dist >> 2, 4095)]
-        h = gen.CORR[min(c, gen.VW - 1 - c)][he]
+        h = corr[gen.RECIP[min(dist >> 2, 4095)]]
+        return gen.MAP[my * 32 + mx], my * 32 + mx, side, h, xs, ys, lastx, lasty
+
+    def draw(c, ray):
+        cell, cid, side, h, xs, ys = ray[:6]
         zbuf[c] = h
         page = (cell * 2 + side) * 256
-        attr[c] = gen.SHADE[page + h]
-        base = gen.SHADE[page + 128 + h]
-        cid = my * 32 + mx
-        if h >= gen.SEAMMIN and (cid != lid or side != lside):
-            base |= 0x10
-        lid, lside = cid, side
+        hs = gen.LIT[h] if lit else h   # the shade: a step brighter in the flash
+        attr[c] = gen.SHADE[page + hs]
+        base = gen.SHADE[page + 128 + hs]
+        if [cid, side] != last:
+            last[:] = [cid, side]
+            if h >= gen.SEAMMIN:
+                base |= 0x10
         for r in range(gen.VH):
             buf[r * gen.VW + c] = gen.TMPL[r * 128 + h] | base
+        for y in ys[::-1] + xs:         # the floor: a line where the wall isn't
+            r, ch = gen.floor_cell(y)
+            if r is not None and r >= gen.HALF + ((h + 7) >> 3):
+                buf[r * gen.VW + c] = ch
+                if ceiling:
+                    r, ch = gen.ceil_cell(y)
+                    buf[r * gen.VW + c] = ch
         if h >= gen.TRIMMIN:            # the trim, at half the half-height
             i, k = h >> 4, (h >> 1) & 7
             t = gen.TRIM0 | (base >> 2) & 0x18
             buf[(9 - i) * gen.VW + c] = t | (7 - k)
             buf[(10 + i) * gen.VW + c] = t | k
+
+    def alike(a, b):
+        """The same face, the same lines crossed - and not one of the two
+        taller than the view (its height is cut there: no mean)."""
+        return (a[1], a[2], len(a[4]), len(a[5]), a[6], a[7]) == \
+               (b[1], b[2], len(b[4]), len(b[5]), b[6], b[7]) and \
+               (a[3] == gen.HHMAX) == (b[3] == gen.HHMAX)
+
+    left = cast(0)
+    draw(0, left)
+    for c in range(2, gen.VW, 2):
+        right = cast(c)
+        if alike(left, right):
+            mid = (right[0], right[1], right[2], (left[3] + right[3]) >> 1,
+                   [(a + b) >> 1 for a, b in zip(left[4], right[4])],
+                   [(a + b) >> 1 for a, b in zip(left[5], right[5])])
+        else:
+            mid = cast(c - 1)
+        draw(c - 1, mid)
+        draw(c, right)
+        left = right
+    draw(gen.VW - 1, cast(gen.VW - 1))
     render.zbuf = zbuf
+    render.rays = rays
     return buf, attr
 
 
@@ -142,10 +202,10 @@ def weapon(buf, attro, firing, anim=0, swph=0):
                                                                  attrs[sc * h + r])
 
 
-def frame(px, py, ang, objects=None, firing=False, anim=0, swph=0):
+def frame(px, py, ang, objects=None, firing=False, anim=0, swph=0, floor=None):
     """The whole view: screen codes and the 1600 attributes the VDC gets."""
     objects = gen.OBJ if objects is None else objects
-    buf, attr = render(px, py, ang)
+    buf, attr = render(px, py, ang, floor, firing)
     attro = [0] * (gen.VW * gen.VH)
     sprites(px, py, ang, buf, attro, render.zbuf, objects, anim)
     weapon(buf, attro, firing, anim, swph)
@@ -172,6 +232,8 @@ def preview(screen, attrs, out, scale_y=2):
             rows = (gen.VCHARS[code * 8:code * 8 + 8] if code < 128
                     else gen.TRIMCH[(code - gen.TRIM0) * 8:(code - gen.TRIM0) * 8 + 8]
                     if code >= gen.TRIM0
+                    else gen.FLOORCH[(code - gen.FLOORCH0) * 8:(code - gen.FLOORCH0) * 8 + 8]
+                    if code >= gen.FLOORCH0
                     else font[(code - 128) * 8:(code - 128) * 8 + 8])
         else:               # main set: 2x4 mosaic blocks
             rows = [(0xF0 if code >> (2 * (r // 2)) & 1 else 0) |
@@ -193,7 +255,8 @@ def full_screen(buf, attr):
 
 def main():
     x, y, a, out = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-    buf, attrs = frame(round(x * 256), round(y * 256), a)
+    floor = int(sys.argv[5]) if len(sys.argv) > 5 else None
+    buf, attrs = frame(round(x * 256), round(y * 256), a, floor=floor)
     preview(*full_screen(buf, attrs), out)
 
 

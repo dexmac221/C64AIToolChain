@@ -28,7 +28,7 @@ from c128sim import C128, font_byte
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = []
 VIEW = gen.VW * gen.VH
-F1 = (0, 4)
+F1, F3 = (0, 4), (0, 5)
 FIRE, UP, LEFT = 16, 1, 4
 MODES = ["RUNS  ", "WAIT  ", "NOWAIT", "BLANK ", "BLANK+"]
 NDRONES = sum(1 for o in gen.OBJ if o[2] in gen.DRONES)
@@ -110,10 +110,10 @@ def objects(m):
              p["OBJT"][i], p["OBJAW"][i], p["OBJTM"][i]) for i in range(gen.MAXOBJ)]
 
 
-def view_diff(m, px, py, a, objs=None, firing=False, anim=0, swph=0):
+def view_diff(m, px, py, a, objs=None, firing=False, anim=0, swph=0, floor=None):
     """Cells of the shown view, codes and attributes, unlike ref.py's."""
     codes, attrs = m.shown()
-    rbuf, rattr = ref.frame(px, py, a, objs, firing, anim, swph)
+    rbuf, rattr = ref.frame(px, py, a, objs, firing, anim, swph, floor)
     bad = [i for i in range(VIEW) if codes[i] != rbuf[i]]
     bada = [i for i in range(VIEW) if attrs[i] != rattr[i]]
     return bad, bada
@@ -164,7 +164,9 @@ def layout():
     code, tables, bss, banked = seg["CODE"], seg["TABLES"], seg["BSS"], seg["BANKED"]
     check(code[1] < 0x4000, f"code ends at ${code[1]:04X}, not below $4000")
     check(code[1] < tables[0], "code and tables overlap")
-    check(bss[1] < m_pal(), "variables run into the palette page")
+    check(bss[1] < gen.FLDIST, "variables run into the tables made at the start")
+    check(gen.FLDIST + (gen.FLTAB - 1) * 256 <= gen.SQADDR and gen.SQADDR + 0x800 <= m_pal(),
+          "the tables made at the start overlap, or run into the palette page")
     check(tables[1] <= 0xCFFF, f"tables end at ${tables[1]:04X}, after $CFFF")
     check(bss[1] < 0x1C00, f"variables end at ${bss[1]:04X}, into the program")
     check(0xE000 <= banked[0] and banked[1] < 0xFF00, "frame buffers outside $E000-$FEFF")
@@ -190,6 +192,31 @@ def render():
 
 
 @test
+def floor_render():
+    """The same for each floor (F3): none, wide tiles, fine ones, with the
+    ceiling; and what each costs."""
+    import sim
+    mpu, out = sim.machine(), []
+    for mode, name in enumerate(gen.FLMODES):
+        rnd, cycles, lines = random.Random(5), [], 0
+        for _ in range(15):
+            while True:
+                px, py = rnd.randrange(256, 31 * 256), rnd.randrange(256, 31 * 256)
+                if gen.MAP[(py >> 8) * 32 + (px >> 8)] == 0:
+                    break
+            a = rnd.randrange(2048)
+            good, cyc = sim.compare(px, py, a, mpu, verbose=False, mode=mode)
+            check(good, f"floor {name.strip()}: pose {px / 256:.3f} {py / 256:.3f} {a} differs")
+            cycles.append(cyc)
+            buf, _ = ref.render(px, py, a, mode)
+            lines += sum(1 for c in buf if gen.FLOORCH0 <= c < gen.FLOORCH0 + 16)
+        check((lines > 0) == (mode > 0), f"floor {name.strip()}: {lines} line cells")
+        out.append(f"{name.strip()} {sum(cycles) // len(cycles)} cycles")
+    sim.floor(mpu, gen.FLOORDEF)
+    return ", ".join(out)
+
+
+@test
 def startup():
     """After the start: both banks hold the tables, the VDC its character sets
     and the HUD."""
@@ -211,6 +238,19 @@ def startup():
         check(got == want, f"trim character {code} wrong")
     for i in range(65 * 16):                        # the HUD font, from the ROM's
         check(v[0x3800 + i] == font_byte(i), "the HUD font is not the ROM font")
+    for k in range(16):                             # the floor's lines
+        code = gen.FLOORCH0 + k
+        want = gen.FLOORCH[k * 8:k * 8 + 8] + [0] * 8
+        got = list(v[0x3000 + code * 16:0x3000 + code * 16 + 16])
+        check(got == want, f"floor character {code} wrong")
+    r0 = m.mem.ram[0]                               # the tables made at the start
+    for k, want in enumerate(([q & 255 for q in gen.SQ1], [q >> 8 for q in gen.SQ1],
+                              [q & 255 for q in gen.SQ2], [q >> 8 for q in gen.SQ2])):
+        a0 = gen.SQADDR + k * 0x200
+        check(list(r0[a0:a0 + 512]) == want, f"quarter squares, table {k}: wrong")
+    a0 = gen.FLDIST
+    check(list(r0[a0:a0 + (gen.FLTAB - 1) * 256]) ==
+          [gen.RECIP[d >> 2] for d in range(256, gen.FLTAB * 256)], "FLDIST is not RECIP's")
     mos = [0x00, 0xF0, 0x0F, 0xFF]
     for code in range(256):                         # the mosaic set
         want = []
@@ -275,6 +315,73 @@ def modes_cycle():
     return "3 4 0 1 2 3"
 
 
+@test
+def floor():
+    """F3 goes through the floors, one step a press; in each the VDC shows
+    ref.py's frame and the HUD its name. The same from outside ($033D)."""
+    m = playing()
+    seen = []
+    poses = far_poses(2, seed=11)
+    for _ in range(4):
+        m.keys = {F3}
+        m.frames(1)
+        m.keys = set()
+        mode = m.peek("flmode")
+        seen.append(mode)
+        for x, y, a in poses:
+            px, py = pose(m, x, y, a)
+            calm(m)
+            m.frames(4)
+            bad, bada = view_diff(m, px, py, a, floor=mode)
+            check(not bad and not bada, f"floor {mode}, pose {x} {y} {a}: {len(bad)} codes, "
+                                        f"{len(bada)} attributes differ")
+        check(f"F3 FLOOR: {gen.FLMODES[mode]}" in m.text(22), f"floor {mode}: the HUD's name")
+    want = [(gen.FLOORDEF + k) % 4 for k in range(1, 5)]
+    check(seen == want, f"floors went {seen}, not {want}")
+    x, y, a = poses[0]
+    px, py = pose(m, x, y, a)
+    for mode in (2, 0, 3, 1):
+        m.mem.ram[0][0x033D] = mode + 1
+        m.frames(5)
+        check(m.peek("flmode") == mode and m.mem.ram[0][0x033D] == 0, f"$033D: floor {mode} not set")
+        bad, bada = view_diff(m, px, py, a, floor=mode)
+        check(not bad and not bada, f"$033D floor {mode}: the view differs")
+    return "F3: " + " ".join(gen.FLMODES[k].strip() for k in seen)
+
+
+@test
+def flash_light():
+    """A shot lights the walls: for the two frames of the muzzle flash they
+    have the shade a step brighter (and the floor's lines with them), then
+    they are as before. In RUNS, where the frame drawn is the frame shown."""
+    m = playing()
+    set_mode(m, 0)
+    px, py = pose(m, 12.5, 10.5, 0)             # the hall, along its north wall
+    calm(m)
+    m.frames(2)
+    bad, bada = view_diff(m, px, py, 0)
+    check(not bad and not bada, "before the shot: the view differs")
+    def walls():                                # each column's colour and the
+        codes, attrs = m.shown()                # character just above the horizon
+        return [(attrs[c], codes[9 * gen.VW + c]) for c in range(gen.VW)]
+
+    dark, lit = walls(), []
+    m.joy = FIRE
+    for k in range(4):
+        m.frames(1)
+        m.joy = 0
+        firing = m.peek("flash") != 0
+        bad, bada = view_diff(m, px, py, 0, firing=firing)
+        check(not bad and not bada, f"frame {k} of the shot: {len(bad)} codes, {len(bada)} "
+                                    f"attributes differ")
+        lit.append(sum(1 for c, w in enumerate(walls()) if w != dark[c]))
+        check(firing == (k < 2), f"frame {k}: flash {m.peek('flash')}")
+    check(lit[0] > 20 and lit[1] == lit[0] and lit[2] == 0 and lit[3] == 0,
+          f"columns with another shade, frame by frame: {lit}")
+    check(m.peek("ammo") == 49, f"ammo {m.peek('ammo')} after one shot")
+    return f"{lit[0]} columns brighter for 2 frames"
+
+
 def face_drone(m, k=0, dist=2.0):
     """Stand dist cells west of drone k, facing it (east)."""
     ox, oy, _ = gen.OBJ[k]
@@ -323,7 +430,9 @@ def clock():
     secs = m.peekw("secs")
     want = m.clk // 2_000_000                       # c128sim's time of day
     check(secs >= want - 2 and secs > 0, f"{secs} seconds after about {want}")
-    check(f"TIME {secs:04d}" in m.text(21), "the HUD's TIME")
+    shown = m.text(21)                              # (the frame on show was drawn
+    check(any(f"TIME {s:04d}" in shown              # a moment ago: a second may
+              for s in (secs, secs - 1)), "the HUD's TIME")     # just have passed)
     m.poke("state", 1)                              # the game over: it stops
     m.frames(40)
     check(m.peekw("secs") == secs, "the clock runs after the game")

@@ -21,6 +21,7 @@ joystick goes in port 2.
 | Q/E | strafe |
 | SPACE, fire button | shoot |
 | F1 | how frames go to the VDC: RUNS, WAIT, NOWAIT, BLANK, BLANK+ (see below) |
+| F3 | the floor: WIDE (tiles two cells wide), FINE (one cell), BOTH (wide, and the ceiling's too), OFF |
 
 The game opens on its title, drawn over the station while the view turns
 slowly; SPACE or fire starts. The top HUD row shows health, ammo, the
@@ -44,7 +45,8 @@ bitmap pixel by pixel is slow.
 
 So VDC3D doesn't use the bitmap. It uses **character mode with redefined
 characters**:
-- the view is 80×20 characters, one ray per column;
+- the view is 80×20 characters, one wall height per column (from a ray, or
+  from the two rays beside it: see below);
 - a wall column is drawn with characters that are empty, full, or a wall
   edge with 1 to 7 lines filled, so the vertical resolution is the full 160
   lines;
@@ -82,6 +84,47 @@ it:
 The gun sways half a cell at a time while you walk (a second copy of it,
 shifted by one block) and comes back to the middle when you stop.
 
+**A floor from the rays.** The floor has tiles: lines where the map's cells
+meet, in perspective, that move rightly as you walk and turn. They cost no
+geometry of their own. On its way to a wall a ray crosses those very lines
+(that is how it steps through the map), and the distance of each crossing is
+at hand; a point of the floor at that distance is seen as far below the
+horizon as the foot of a wall there would be, so the wall's own tables give
+its height. Each crossing becomes one character with a single line at the
+right height, in the cell below the horizon where it falls: 16 characters
+(8 line positions, solid and - for the lines far away - dotted). A line
+across the view comes out whole, one piece a column; a line running away
+from you comes out as steps. The lines have the colour of the wall behind
+them in that column (a cell has one colour, and a column one attribute),
+which reads as a floor that mirrors the walls. F3 chooses: tiles of two
+cells (every other line: the default), of one cell, two cells with the same
+lines on the ceiling, or none.
+
+It is not free - see the numbers below: about 90 cycles a crossing (noting
+it on the ray's way, two table lookups for its height, one character
+written), and an open view has 150-300 of them with the wide tiles. Lines
+more than 8 cells away are left out: they would all fall in the one row of
+characters under the horizon, where a cell shows one line whatever comes.
+
+**Half the rays.** A wall's edge is a straight line on the screen, and so
+is a line of the floor. So a ray is cast for every other column only; when
+two rays hit the same face of the same block, and crossed the same lines of
+the floor on their way, the column between them needs no ray: its wall
+height and the heights of its floor lines are the means of its neighbours'.
+Where the two differ (a corner, another block, a line one ray crossed and
+the other didn't) the column in the middle gets a ray of its own, so every
+edge is where it was. A view needs 41 rays at least and 48 on average,
+instead of 80; the mean is the ray's own height in 92 columns of 100 and one
+line off (of 160) in nearly all the others. The renderer takes 12% fewer
+cycles without the floor, and the floor's lines cost less too: in x128 a
+frame takes 6 to 10 ms less. `ref.py` does the same, so the two still agree
+byte for byte.
+
+**The shot lights the room.** For the two frames of the muzzle flash every
+wall nearer than about nine cells has the shade one step brighter (its
+attribute and its dither come from the table for a nearer wall), and the
+floor's lines with it.
+
 **Pictures from elsewhere.** The drone and the explosion are drawn by code
 in `gen.py`. A PNG in `art/` (`drone.png`, `explosion.png`) takes their place
 at build time: the toolchain's [`img2mosaic.py`](../img2mosaic.py) turns it
@@ -110,7 +153,7 @@ Everything fits in the 16 KB of VDC memory of a stock C128 (the C128DCR has
 | `$0000`, `$0800` | screen 0, attributes 0 |
 | `$1000`, `$1800` | screen 1, attributes 1 |
 | `$2000` | main character set: the 256 mosaic characters |
-| `$3000` | alternate set: the wall characters (0-127), the HUD font (128-192, copied from the ROM font at start), the trim (224-255) |
+| `$3000` | alternate set: the wall characters (0-127), the HUD font (128-192, copied from the ROM font at start), the floor's lines (193-208), the trim (224-255) |
 
 A frame is drawn into the screen that isn't shown, then shown from the next
 VDC frame on, so the picture never tears.
@@ -121,24 +164,43 @@ has its own copy of the tables and, at `$E000`, of the frame's buffers
 (screen codes, attributes). So one frame can be drawn in one bank while the
 frame before goes to the VDC from the other (the BLANK modes below).
 
+Two tables are not in the file: the program makes them when it starts, in
+the low RAM the system no longer needs (`$0700-$19FF`, seen by both banks).
+They are the quarter squares for the multiplications (2 KB, each from the
+one before: `SQ1[i+1] = SQ1[i] + (i+1)/2`) and the half-heights for every
+distance up to 12 cells (2.75 KB, the floor's lines look their height up
+there without shifting the distance first). Next to them is a page for the
+floor's lines along the last two rays.
+
 ## How fast, and the open question
 
 Measured in x128 (VICE 3.7.1), frames per second in two places of the map,
-for each way of sending the frame (F1 switches). The quiet view is walls
-only; in the busy one drones are awake and close, so it varies as they
-move:
+for each way of sending the frame (F1 switches), without the floor and with
+the wide tiles (F3; the default). The quiet view is walls only; in the busy
+one drones are awake and close, so it varies as they move:
 
-| F1 mode | how the frame goes to the VDC | a quiet view | a busy view |
-|---|---|---|---|
-| RUNS | at once; three or more equal codes in a row are one VDC block fill; waits for "ready" before each write | 12 | 10 |
-| WAIT | at once; one write per code, waiting for "ready" before each | 11 | 10 |
-| NOWAIT | at once; without waiting | 15 | 12 |
-| BLANK (the default) | in the vertical blank only, while the next frame is drawn; waits for "ready" before each write | 12-13 | 10-12 |
-| BLANK+ | the same, but the screen codes go without waiting, one every 8 CPU cycles | 16 | 12-13 |
+| F1 mode | how the frame goes to the VDC | quiet, no floor | quiet, floor | busy, no floor | busy, floor |
+|---|---|---|---|---|---|
+| RUNS | at once; three or more equal codes in a row are one VDC block fill; waits for "ready" before each write | 12 | 10 | 10 | 9 |
+| WAIT | at once; one write per code, waiting for "ready" before each | 11 | 10 | 10 | 9 |
+| NOWAIT | at once; without waiting | 14 | 12-13 | 12-13 | 11 |
+| BLANK (the default) | in the vertical blank only, while the next frame is drawn; waits for "ready" before each write | 12-13 | 11-12 | 12-13 | 11 |
+| BLANK+ | the same, but the screen codes go without waiting, one every 8 CPU cycles | 15-16 | 13 | 14 | 11-12 |
 
-The CPU work for a frame is 43-56 ms there (rays, sprites, the game); the
-trim costs about 3 ms of it. With a drone filling the view the rate falls
-to about 8: its cells cost CPU work and one more VDC write each, for the
+The floor in five views with walls only: the CPU's work for a frame (rays,
+sprites, the game), then the frames per second in BLANK and in BLANK+:
+
+| the view from (x y angle) | no floor | WIDE | FINE | BOTH |
+|---|---|---|---|---|
+| 11.5 15.5 0 | 45 ms: 12-13, 15-16 | 58 ms: 11, 13 | 69 ms: 10, 11-12 | 63 ms: 11, 12 |
+| 4.5 6.5 300 | 41 ms: 12-13, 16-17 | 47 ms: 12-13, 15 | 51 ms: 12-13, 14-15 | 50 ms: 12, 14-15 |
+| 26.5 20.5 520 | 46 ms: 12-13, 15-16 | 61 ms: 11, 12-13 | 72 ms: 10, 11 | 66 ms: 10-11, 11-12 |
+| 15.5 23.0 1536 (the most open) | 52 ms: 12, 13-14 | 70 ms: 10, 11-12 | 81 ms: 9, 10 | 75 ms: 9-10, 10-11 |
+| 13.0 28.0 30 | 43 ms: 12-13, 16-17 | 55 ms: 12-13, 13-14 | 63 ms: 10-11, 12 | 59 ms: 11-12, 13 |
+
+So the wide tiles cost 7 to 17 ms a frame, a frame a second or two; the
+trim costs about 3 ms. With a drone filling the view the rate falls to
+about 8: its cells cost CPU work and one more VDC write each, for the
 colour.
 
 In the BLANK modes the frame rate moves in steps of a whole PAL frame
@@ -152,9 +214,9 @@ Why the blank: while the VDC draws the visible rows it is busy reading its
 own memory, and takes few bytes from the CPU; in the vertical blank
 (7.2 ms of every 20 on a PAL machine) it is nearly free. In the BLANK
 modes the program never waits for the VDC in the visible rows: `pump`,
-called once per ray column, sends the finished frame a blank at a time and
-then shows it, while the CPU draws the next one. The price is one more
-frame between the joystick and the picture.
+called once per column, sends the finished frame a blank at a time and then
+shows it, while the CPU draws the next one. The price is one more frame
+between the joystick and the picture.
 
 **The open question is the real VDC.** Nothing published gives real
 timings, and x128's VDC is a rough model. Its source (`src/vdc/vdc-mem.c`)
@@ -205,8 +267,8 @@ on a real VDC, not only in VICE.
 |---|---|
 | `gen.py` | the map, ray tables, wall characters, sprite pictures (drone, explosion, gun), the title, HUD; writes `tables.s` and `tables.inc` |
 | `engine.s` | the program (ca65): setup, rays, sprites, transfer to the VDC, input, the game |
-| `ref.py` | the renderer in Python, step for step; `ref.py X Y ANGLE OUT.png` draws a pose |
-| `sim.py` | runs the 6502 code in a simulator (py65) and compares the frame with `ref.py`: `sim.py --sweep 25` |
+| `ref.py` | the renderer in Python, step for step; `ref.py X Y ANGLE OUT.png [FLOOR]` draws a pose (FLOOR 0-3: off, wide, fine, with the ceiling) |
+| `sim.py` | runs the 6502 code in a simulator (py65) and compares the frame with `ref.py`: `sim.py --sweep 25 [FLOOR]` |
 | `prof.py` | where the cycles go, by code label |
 | `check.py` | the same comparison in a running x128: `check.py PORT X Y ANGLE OUT.png` compares the VDC screenshot pixel by pixel |
 | `scene.py` | the sprites in the game, from `ref.py`: a drone close, at mid range, far, and an explosion (`scene.py OUT.png`) |
@@ -232,8 +294,9 @@ python3 tests.py shoot death            (only the tests with these names)
 | test | what it checks |
 |---|---|
 | `layout` | the memory map: code below `$4000` (the RAM both banks share), tables loaded by `$CFFF`, variables and frame buffers in place |
-| `render` | the 6502 renderer against `ref.py`, 25 random poses, byte for byte |
-| `startup` | the whole program from its first instruction in `c128sim.py`: bank 1 holds the tables, the VDC the 3D characters, the HUD font (copied from the ROM's) and the 256 mosaic characters |
+| `render` | the 6502 renderer against `ref.py`, 25 random poses, byte for byte (rays, the columns between them, seams, trim) |
+| `floor_render` | the same for each floor (none, wide, fine, with the ceiling), 15 poses each, and the cycles each costs |
+| `startup` | the whole program from its first instruction in `c128sim.py`: bank 1 holds the tables, the VDC the 3D characters, the HUD font (copied from the ROM's), the floor's and the 256 mosaic characters; the tables made at the start (quarter squares, the floor's half-heights) are right |
 | `mode_*` | F1 to each mode (BLANK, BLANK+, RUNS, WAIT, NOWAIT), three poses: the screen the VDC shows is exactly `ref.py`'s frame, codes and attributes; the character sets are untouched |
 | `modes_cycle` | F1 steps through the five modes in order, the picture right after each switch |
 | `title` | the title's pictures cell by cell, the view turning, fire starting the game without a shot |
@@ -243,6 +306,8 @@ python3 tests.py shoot death            (only the tests with these names)
 | `heavy` | a heavy drone takes five |
 | `death_and_restart` | dying while firing; fire still held doesn't restart, let go and pressed it does |
 | `station_clear` | the last drone down: state and message; its explosion still burns out |
+| `floor` | F3 steps through the floors; in each the VDC shows `ref.py`'s frame and the HUD its name; the same through `$033D` |
+| `flash_light` | a shot: the walls a shade brighter for the flash's two frames, then as before; one round gone |
 | `walls` | walking and turning into walls: the player never comes nearer than its radius |
 | `--vice` | x128 started on port 6512: three poses in BLANK, BLANK+ and RUNS, the VDC screenshot against `ref.py`, pixel by pixel |
 
@@ -255,4 +320,5 @@ call), and the press that starts a new game fired a shot.
 
 Writing `$80` to `$033C` makes the program ignore the keyboard and joystick
 (so a window that has the focus can't move the player during a check); `$80`
-plus the joystick bits (16 = fire) plays from the monitor.
+plus the joystick bits (16 = fire) plays from the monitor. Writing 1-4 to
+`$033D` sets the floor (OFF, WIDE, FINE, BOTH), as F3 would.

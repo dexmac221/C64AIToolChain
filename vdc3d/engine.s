@@ -1,7 +1,9 @@
 ; VDC3D - a raycaster on the Commodore 128's 80-column screen, at 2 MHz.
 ;
 ; The 3D view is 80x20 characters of the VDC's alternate character set. For
-; every column a ray finds a wall, and the column is drawn with characters
+; every other column a ray finds a wall (the columns between get the mean of
+; their neighbours, or a ray where those differ: see pair), and the column is
+; drawn with characters
 ; that are empty, full, or a wall edge (1-7 lines filled), in four dither
 ; densities, each with a "seam" variant that marks where two blocks meet.
 ; Every character cell has its own colour (the VDC's attributes), so the
@@ -14,7 +16,8 @@
 ;   $0000 screen 0       $0800 attributes 0
 ;   $1000 screen 1       $1800 attributes 1
 ;   $2000 main character set: the 256 mosaic characters (sprites, the gun)
-;   $3000 alternate set: the 3D characters 0-127, the HUD font 128-192
+;   $3000 alternate set: the 3D characters 0-127, the HUD font 128-192,
+;         the floor's lines 193-208, the trim 224-255
 ; A frame is drawn into the screen that isn't shown, then shown from the
 ; next VDC frame on.
 ;
@@ -36,11 +39,22 @@ VDC_D   = $D601
 MMUCR   = $FF00
 AGENT   = $033C         ; joystick bits from outside (monitor), ORed in;
                         ; bit 7 set = ignore keyboard and joystick (tests)
+AGENTFL = $033D         ; 1-4 from outside: the floor 0-3 (as F3), then 0 again
 PAL     = $1B00         ; the sprites' palette page: attribute -> colour
                         ; (gen.py: colour animation)
+FLNS     = SQ2H + $200   ; the floor's lines along two rays, 64 bytes each:
+                        ; heights below the horizon (a page of its own: the
+                        ; DDA counts in the low byte of a store's address)
+; Made at the start (tabinit), in the RAM both banks see; gen.py has the
+; addresses:
+;   FLDIST              the floor: a half-height for every distance from
+;                       1 cell to FLTAB
+;   SQ1L, SQ1H, SQ2L, SQ2H   quarter squares for the multiplications:
+;                       SQ1[i] = i * i / 4, SQ2[i] = (i - 255)^2 / 4, 512 each
 
         .export posx, posy, ang, BUF, ATTRROW, ATTRO, ZBUF, frames, rayus, vdcus, fps, xmode, tA, tm, sprites, PAL
         .export newgame, drawweapon, health, ammo, left, state, OBJT, OBJXL, OBJXH, OBJYL, OBJYH, OBJHP
+        .export tabinit, floormode, flmode
 
 ; ---------------------------------------------------------------------------
         .zeropage
@@ -59,16 +73,31 @@ dyh:    .res 1
 mx0:    .res 1          ; the player's cell
 rowp0:  .res 2          ; the player's map row
 rowp:   .res 2          ; the ray's map row (Y = its column)
-side:   .res 1          ; 0 = the ray crossed an x gridline, 1 = a y gridline
 dist:   .res 2
-cell:   .res 1
-hh:     .res 1          ; wall half-height, scan lines (0..80)
-base:   .res 1          ; character base: pattern * 32 (+ 16 for a seam)
-nfull:  .res 1          ; hh / 8: full rows each side of the horizon
-kpart:  .res 1          ; hh & 7: lines in the edge character
-idl:    .res 1          ; the wall cell hit (its map address)
+ray:                    ; the ray just cast (RAYN bytes, kept together):
+cell:   .res 1          ; the map's code of the wall,
+idl:    .res 1          ; the wall cell hit (its map address),
 idh:    .res 1
-lidl:   .res 1          ; ... and the previous column's
+side:   .res 1          ; 0 = the ray crossed an x gridline, 1 = a y gridline
+hh:     .res 1          ; wall half-height, scan lines (0..80)
+fxs:    .res 1          ; the floor's lines it crossed, in FLNS: fxs..fbm-1
+fye:    .res 1          ; those of the x family, fbm..fye-1 those of y,
+lastx:  .res 1          ; and the last line of each family (0: none)
+lasty:  .res 1
+RAYN    = * - ray
+lray:   .res 5          ; the ray on the left of a pair (from hh on)
+lhh     = lray
+lfxs    = lray + 1
+lfye    = lray + 2
+llastx  = lray + 3
+llasty  = lray + 4
+rray:   .res RAYN       ; ... and the one on the right, put aside
+fbm:    .res 1          ; this ray's half of FLNS: 32 or 96
+midf:   .res 1          ; bit 7: the column between two rays (drawcol)
+fp:     .res 2          ; FLDIST's page for a distance
+ysave:  .res 1
+base:   .res 1          ; character base: pattern * 32 (+ 16 for a seam)
+lidl:   .res 1          ; the wall cell of the column drawn last
 lidh:   .res 1
 lside:  .res 1
 t1:     .res 1
@@ -85,6 +114,11 @@ k1:     .res 1
 k2:     .res 1
 k7:     .res 1
 lastf1: .res 1
+lastf3: .res 1
+flmode: .res 1          ; the floor (F3): 0 none, 1 wide tiles, 2 fine, 3 wide + ceiling
+flmx:   .res 1          ; ... which of the grid's lines: 1 = the even ones (x),
+flmy:   .res 1          ; $20 = the even ones (y), 0 = all
+flceil: .res 1          ; ... bit 7: the ceiling's too
 xmode:  .res 1          ; how the frame goes to the VDC: 0 runs, 1 wait, 2 no wait,
                         ; 3 in the vertical blank (pump), 4 the same, not waiting
 pstate: .res 1          ; pump: the step of the frame on its way (0 = none)
@@ -145,6 +179,7 @@ op:     .res 2
 hoff:   .res 2          ; HUD offset for hudat
 cool:   .res 1          ; frames until the gun fires again
 flash:  .res 1          ; frames of muzzle flash left
+fired:  .res 1          ; a shot this frame
 ammo:   .res 1
 health: .res 1
 left:   .res 1          ; drones still flying
@@ -180,7 +215,7 @@ VCXH:   .res MAXOBJ
 VHS:    .res MAXOBJ
 VK:     .res MAXOBJ
 VORD:   .res MAXOBJ     ; their order, far to near
-HUDNUM: .res 30         ; FPS 2, RAYS 5, VDC 5, F1 mode 6, health 3, ammo 3, left 2,
+HUDNUM: .res 34         ; FPS 2, RAYS 5, VDC 5, F1 mode 6, health 3, ammo 3, left 2,
                         ; time 4
 OBJXL:  .res MAXOBJ     ; the objects: position, type (0 none, 1 drone,
 OBJXH:  .res MAXOBJ     ; 2 explosion), hit points, timer, awake
@@ -192,6 +227,10 @@ OBJTM:  .res MAXOBJ
 OBJAW:  .res MAXOBJ
 VOB:    .res MAXOBJ     ; visible object -> object
 DIGITS: .res 5
+QV:     .res 8          ; the DDA for each quadrant: with the floor or without
+        .assert * <= FLDIST, error, "variables run into FLDIST"
+        .assert FLDIST + (FLTAB-1)*256 <= SQ1L, error, "FLDIST runs into SQ1L"
+        .assert FLNS + $100 <= PAL, error, "FLNS runs into PAL"
 anim:   .res 1          ; the animation's phase, 0-31
 animoff: .res 1         ; not 0: anim stays 0 (tests)
 SNDCTL: .res 21         ; per voice (0, 7, 14): +0 release pending, +1 control without gate
@@ -240,6 +279,7 @@ start:
         sta $D02F               ; the C128's extra key lines: none selected
         lda #0
         sta AGENT
+        sta AGENTFL
         lda $DC0E               ; TOD clock at 50 Hz, started
         ora #$80
         sta $DC0E
@@ -277,6 +317,9 @@ start:
         lda #3                  ; frames go out in the vertical blank
         sta xmode
         jsr modetxt
+        jsr tabinit
+        lda #FLOORDEF
+        jsr floormode
         jsr bankinit            ; bank 0's vectors and buffers...
         lda #0                  ; ... and bank 1's, after the tables' copy
         sta op
@@ -342,12 +385,15 @@ mainloop:
         lda #0
         sta cacc
         sta cacc+1
-        jsr animate
+        lda state               ; the trigger first: a shot lights the walls
+        bne :+
+        jsr trigger
+:       jsr animate
         jsr render
         jsr sprites
         lda state
         bne :+
-        jsr shoot
+        jsr shoot               ; ... and what it hit, once the drones are drawn
 :       jsr drawweapon
         jsr gamenums
         lda xmode
@@ -588,6 +634,10 @@ vdcinit:
         SETW src, VCHARS
         ldx #128
         jsr chars
+        SETW va, $3000 + FLOORCH0*16 ; the floor's lines
+        SETW src, FLOORCH
+        ldx #16
+        jsr chars
         SETW va, $3000 + TRIM0*16 ; the trim's: alternate TRIM0-255
         SETW src, TRIMCH
         ldx #256 - TRIM0
@@ -755,7 +805,7 @@ g4:     sbc SQ2H,x
 .endmacro
 
 ; ---------------------------------------------------------------------------
-; The rays: one a column, into BUF and ATTRROW.
+; The view: rays (cast) and columns (drawcol), into BUF and ATTRROW.
 render:
         lda posx                ; fractions of 0 would need f = 256
         bne :+
@@ -800,9 +850,115 @@ render:
         sta lside
         lda #0
         sta col
+        sta midf
+        sta fp
+        lda #32
+        sta fbm
+        jsr cast                ; column 0
+        jsr drawcol
 
-colloop:
-        ldx col
+; A ray for every other column. The column between two rays that hit the
+; same face of the same block, and crossed the same lines of the floor,
+; needs none: the wall's edges and the floor's lines are straight on the
+; screen, so its heights are the means of its neighbours'. Otherwise it
+; gets a ray of its own. (Not when one of the two walls is taller than
+; the view and the other isn't: that height is cut, the mean would be off.)
+pair:   .repeat 5, i            ; the column drawn last: the pair's left
+        lda hh + i
+        sta lray + i
+        .endrepeat
+        lda fbm                 ; its lines stay; the next ray's go to the
+        eor #64                 ; other half
+        sta fbm
+        inc col
+        inc col
+        jsr cast                ; the right one
+        lda idl
+        cmp lidl
+        bne @own
+        lda idh
+        cmp lidh
+        bne @own
+        lda side
+        cmp lside
+        bne @own
+        lda fxs                 ; as many lines of each family (the other
+        eor #64                 ; half's indices), ending with the same
+        cmp lfxs
+        bne @own
+        lda fye
+        eor #64
+        cmp lfye
+        bne @own
+        lda lastx
+        cmp llastx
+        bne @own
+        lda lasty
+        cmp llasty
+        bne @own
+        lda lhh
+        cmp #HHMAX
+        beq @lcut
+        lda hh
+        cmp #HHMAX
+        bne @mean
+@own:   .repeat RAYN, i         ; a ray for the middle one: over the left's
+        lda ray + i             ; lines, the right's put aside
+        sta rray + i
+        .endrepeat
+        jsr pump
+        lda fbm
+        eor #64
+        sta fbm
+        dec col
+        jsr cast
+        jsr drawcol
+        .repeat RAYN, i
+        lda rray + i
+        sta ray + i
+        .endrepeat
+        lda fbm
+        eor #64
+        sta fbm
+        bne @right              ; (always)
+@lcut:  lda hh
+        cmp #HHMAX
+        bne @own
+@mean:  dec col                 ; the middle one from its neighbours
+        lda hh
+        sta rray
+        clc
+        adc lhh
+        lsr a
+        sta hh
+        dec midf
+        jsr drawcol
+        inc midf
+        lda rray
+        sta hh
+@right: inc col
+        jsr drawcol
+        lda col
+        cmp #VW - 2
+        beq :+
+        jmp pair
+:       inc col                 ; the last column: no pair
+        jsr cast
+        jmp drawcol
+
+; The ray of column col: the wall it hits (cell, idl/idh, side), the wall's
+; half-height hh and the floor's lines on the way (fxs, fye, lastx, lasty).
+cast:   ldx col
+        lda CPL,x               ; this column's row of CORR (no fisheye)
+        sta cp
+        lda CPH,x
+        sta cp+1
+        lda fbm                 ; no lines yet
+        sta fxs
+        sta fye
+        lda #0
+        sta lastx
+        sta lasty
         clc
         lda ang
         adc COLL,x
@@ -834,15 +990,25 @@ op4:    lda DYH,y
         bcs @q23
         cmp #2
         bcs @q1
-        jmp quad0
-@q1:    jmp quad1
+        jmp (QV)
+@q1:    jmp (QV+2)
 @q23:   cmp #6
         bcs @q3
-        jmp quad2
-@q3:    jmp quad3
+        jmp (QV+4)
+@q3:    jmp (QV+6)
 
-; DDA through the map, one copy for each quadrant
-.macro QUAD name, xplus, yplus
+; DDA through the map, one copy for each quadrant - and a second one that
+; also notes the floor's lines. On its way to the wall the ray crosses the
+; lines between the map's cells; each crossing is a point of the floor's
+; grid, and its distance is at hand (sx or sy). The copies with 'floor' put
+; the point's height below the horizon - what a wall there would have, seen
+; from this column - in FLNS: the x family's from fbm down (X), the y
+; family's from fbm up (the address of the store counts them). drawcol
+; draws them (bl0).
+; Not noted: lines with an odd number when the tiles are two cells wide
+; (flmx, flmy), crossings nearer than a cell (below the view) and those
+; FLFAR cells away or more.
+.macro QUAD name, xplus, yplus, floor
 .proc name
     .if xplus
         jsr mul_xp
@@ -859,6 +1025,10 @@ op4:    lda DYH,y
         lda rowp0+1
         sta rowp+1
         ldy mx0
+    .if floor
+        ldx fbm
+        stx ysto+1
+    .endif
 loop:   lda sx+1
         cmp sy+1
         bcc stepx
@@ -874,6 +1044,29 @@ stepx:                          ; C = 0
     .endif
         lda (rowp),y
         bne hitx
+    .if floor
+        tya                     ; the line's number: Y going up, Y + 1 down
+        and flmx
+      .if !xplus
+        eor flmx
+      .endif
+        bne nfx
+        lda sx+1
+        beq nfx
+        cmp #FLFAR
+        bcs farx
+        adc #>(FLDIST - $100)   ; (C = 0, and stays)
+        sta fp+1
+        sty lastx
+        ldy sx
+        lda (fp),y              ; the half-height there along the ray...
+        tay
+        lda (cp),y              ; ... and seen from the screen
+        dex
+        sta FLNS,x
+        ldy lastx
+nfx:                            ; (C = 0 still)
+    .endif
         lda sx
         adc dxl
         sta sx
@@ -881,7 +1074,17 @@ stepx:                          ; C = 0
         adc dxh
         sta sx+1
         jmp loop
-hitx:   lda sx
+    .if floor
+farx:   clc
+        bcc nfx
+    .endif
+hitx:
+    .if floor
+        stx fxs
+        lda ysto+1
+        sta fye
+    .endif
+        lda sx
         sta dist
         lda sx+1
         sta dist+1
@@ -904,6 +1107,31 @@ stepy:                          ; C = 1
     .endif
         lda (rowp),y
         bne hity
+    .if floor
+        lda rowp                ; the line's number: the row going down the
+        and flmy                ; map, the row + 1 going up (bit 5 = bit 0
+      .if !yplus                ; of the row)
+        eor flmy
+      .endif
+        bne nfy
+        lda sy+1
+        beq nfy
+        cmp #FLFAR
+        bcs nfy
+        adc #>(FLDIST - $100)
+        sta fp+1
+        sty ysave
+        ldy sy
+        lda (fp),y
+        tay
+        lda (cp),y
+ysto:   sta FLNS                ; (the low byte: where)
+        inc ysto+1
+        lda rowp
+        sta lasty
+        ldy ysave
+nfy:
+    .endif
         clc
         lda sy
         adc dyl
@@ -912,7 +1140,13 @@ stepy:                          ; C = 1
         adc dyh
         sta sy+1
         jmp loop
-hity:   lda sy
+hity:
+    .if floor
+        stx fxs
+        lda ysto+1
+        sta fye
+    .endif
+        lda sy
         sta dist
         lda sy+1
         sta dist+1
@@ -921,10 +1155,129 @@ hity:   lda sy
 .endproc
 .endmacro
 
-        QUAD quad0, 1, 1
-        QUAD quad1, 0, 1
-        QUAD quad2, 0, 0
-        QUAD quad3, 1, 0
+        QUAD quad0, 1, 1, 0
+        QUAD quad1, 0, 1, 0
+        QUAD quad2, 0, 0, 0
+        QUAD quad3, 1, 0, 0
+        QUAD quad0f, 1, 1, 1
+        QUAD quad1f, 0, 1, 1
+        QUAD quad2f, 0, 0, 1
+        QUAD quad3f, 1, 0, 1
+QTAB:   .word quad0, quad1, quad2, quad3, quad0f, quad1f, quad2f, quad3f
+
+; The floor (F3): A = 0 none, 1 tiles two cells wide, 2 one cell wide,
+; 3 two cells wide and the ceiling's too (gen.py: FLMODES)
+floormode:
+        sta flmode
+        asl a
+        asl a
+        tax                     ; its name, for the HUD
+        ldy #0
+:       lda FLTXT,x
+        sta HUDNUM+30,y
+        inx
+        iny
+        cpy #4
+        bne :-
+        ldx #0
+        stx flmx
+        stx flmy
+        stx flceil
+        lda flmode
+        cmp #2
+        beq :+
+        inc flmx                ; the even lines only
+        ldy #$20
+        sty flmy
+:       cmp #3
+        bne :+
+        dec flceil
+:       tay                     ; the DDA: plain, or noting the lines
+        beq :+
+        ldx #8
+:       ldy #0
+:       lda QTAB,x
+        sta QV,y
+        inx
+        iny
+        cpy #8
+        bne :-
+        rts
+
+; The tables made at the start, in the RAM both banks see.
+; SQ1[i] = i * i / 4 for i = 0..511, each from the one before:
+; SQ1[i + 1] = SQ1[i] + (i + 1) / 2. Then SQ2[i] = SQ1[|i - 255|].
+tabinit:
+        ldy #0
+        sty num                 ; the square
+        sty num+1
+        sty tp                  ; the step, (i + 1) / 2
+        sty tp+1
+        ldx #>SQ1L
+@pg:    stx @a+2
+        inx
+        inx
+        stx @b+2                ; (the high bytes: two pages further)
+@l:     lda num
+@a:     sta SQ1L,y
+        lda num+1
+@b:     sta SQ1H,y
+        iny
+        tya
+        lsr a
+        bcs :+                  ; i + 1 even: the step grows
+        inc tp
+        bne :+
+        inc tp+1
+:       clc
+        lda num
+        adc tp
+        sta num
+        lda num+1
+        adc tp+1
+        sta num+1
+        tya
+        bne @l
+        dex
+        cpx #>SQ1L + 2
+        bne @pg
+        ldx #0
+        ldy #255
+@m:     lda SQ1L,y              ; SQ2[x] = SQ1[255 - x]
+        sta SQ2L,x
+        lda SQ1H,y
+        sta SQ2H,x
+        lda SQ1L+1,x            ; SQ2[256 + x] = SQ1[x + 1]
+        sta SQ2L+256,x
+        lda SQ1H+1,x
+        sta SQ2H+256,x
+        dey
+        inx
+        bne @m
+; FLDIST: the half-height along the ray for a distance of 1 cell to FLTAB,
+; a byte for each 1/256 of a cell: RECIP's entries (one for every 4/256),
+; four times each, so that the floor's lines need no shifts.
+        SETW src, RECIP + 64
+        SETW op, FLDIST
+@f:     ldy #0
+        lda (src),y
+        ldy #3
+:       sta (op),y
+        dey
+        bpl :-
+        inc src
+        bne :+
+        inc src+1
+:       clc
+        lda op
+        adc #4
+        sta op
+        bcc @f
+        inc op+1
+        lda op+1
+        cmp #>(FLDIST + (FLTAB-1)*256)
+        bne @f
+        rts
 
 ; X = side, Y = map column, rowp = map row, dist = distance along the ray
 hit:    stx side
@@ -935,8 +1288,16 @@ hit:    stx side
         sta idl
         lda rowp+1
         sta idh
-        lda dist+1              ; RECIP[dist >> 2]
-        lsr a
+        lda dist+1              ; the half-height along the ray, RECIP[dist >> 2]:
+        beq @near               ; nearer than a cell, the whole view;
+        cmp #FLTAB
+        bcs @far
+        adc #>(FLDIST - $100)   ; up to FLTAB cells FLDIST has it, without
+        sta @fd+2               ; the shifts
+        ldy dist
+@fd:    lda FLDIST,y
+        bcc @he
+@far:   lsr a
         ror dist
         lsr a
         ror dist
@@ -949,15 +1310,19 @@ hit:    stx side
 :       adc #>RECIP
         sta rp+1
         ldy dist
-        lda (rp),y              ; half-height along the ray
-        tay
-        ldx col
-        lda CPL,x               ; ... seen from the screen (no fisheye)
-        sta cp
-        lda CPH,x
-        sta cp+1
-        lda (cp),y
+        lda (rp),y
+@he:    tay
+        lda (cp),y              ; ... seen from the screen
+        .byte $2C               ; (BIT: skips the LDA)
+@near:  lda #HHMAX
         sta hh
+        rts
+
+; Column col of the view, from the ray's record (midf: the floor's lines
+; are the means of the two rays').
+drawcol:
+        ldx col
+        lda hh
         sta ZBUF,x
         lda cell                ; colour and dither for type, side, height
         asl a
@@ -965,58 +1330,48 @@ hit:    stx side
         adc #>SHADE
         sta sp+1
         ldy hh
-        lda (sp),y
+        lda flash               ; the gun's flash lights the walls: the shade
+        beq :+                  ; a step brighter (gen.py: LIT)
+        lda LIT,y
+        tay
+:       lda (sp),y
         sta ATTRROW,x
         tya
         ora #$80
         tay
         lda (sp),y
         sta base
-        lda hh                  ; a seam where a new block starts
-        cmp #SEAMMIN
-        bcc @noseam
-        lda idl
+        lda idl                 ; a seam where a new block starts
         cmp lidl
-        bne @seam
+        bne @new
         lda idh
         cmp lidh
-        bne @seam
+        bne @new
         lda side
         cmp lside
         beq @noseam
-@seam:  lda base
-        ora #$10
-        sta base
-@noseam:
-        lda idl
+@new:   lda idl
         sta lidl
         lda idh
         sta lidh
         lda side
         sta lside
+        lda hh                  ; (not on walls far away)
+        cmp #SEAMMIN
+        bcc @noseam
+        lda base
+        ora #$10
+        sta base
+@noseam:
 
 ; The column. Rows r and 19-r mirror each other across the horizon: blank
 ; pairs outside, then the edge characters, then full pairs in the middle.
-; Each part jumps into a run of unrolled stores.
-        lda hh
-        and #7
-        sta kpart
-        lda hh
-        lsr a
-        lsr a
-        lsr a
-        sta nfull
-        ldy kpart
-        beq :+
-        clc
-        adc #1                  ; rows the wall takes on each side
-:       eor #$FF
-        sec
-        adc #10                 ; blank pairs = 10 - that
-        tay
-        lda BLL,y
+; Each part jumps into a run of unrolled stores; where, for a height, is in
+; BJL/BJH, EJL/EJH and FJL/FJH.
+        ldy hh
+        lda BJL,y
         sta bjump+1
-        lda BLH,y
+        lda BJH,y
         sta bjump+2
         lda base
 bjump:  jmp bl0
@@ -1026,16 +1381,35 @@ bjump:  jmp bl0
         sta BUF + (9-i)*VW,x
         sta BUF + (10+i)*VW,x
         .endrepeat
-bl0:    lda kpart
-        bne :+
-        jmp edone
-:       ldy nfull
-        lda EDL,y
+bl0:    bit midf                ; the floor's lines, noted on the ray's way,
+        bpl :+                  ; over the blank rows; the wall's edge is
+        jmp flmid               ; drawn after, over the line in its cell
+:       ldx fye
+        cpx fxs
+        beq flx
+        bit flceil
+        bpl @fl
+        jmp flc
+@fl:    dex
+        ldy FLNS,x              ; the height below the horizon:
+        lda FLRL,y              ; its row (below the view: nowhere),
+        sta @s+1
+        lda FLRH,y
+        sta @s+2
+        lda FLCH,y              ; the character with a line at that height
+        ldy col
+@s:     sta BUF,y
+        cpx fxs
+        bne @fl
+flx:    ldx col
+        ldy hh                  ; the edge's pair (none when the height is
+        lda EJL,y               ; a whole number of rows: on to edone)
         sta ejump+1
-        lda EDH,y
+        lda EJH,y
         sta ejump+2
-        lda base
-        ora kpart
+        tya
+        and #7
+        ora base
 ejump:  jmp ed0
 
         .repeat 10, n
@@ -1046,10 +1420,10 @@ ejump:  jmp ed0
         jmp edone
         .endrepeat
 
-edone:  ldy nfull
-        lda FLL,y
+edone:  ldy hh
+        lda FJL,y
         sta fjump+1
-        lda FLH,y
+        lda FJH,y
         sta fjump+2
         lda base
         ora #8
@@ -1097,13 +1471,79 @@ trj:    jmp tr1
         sta BUF + (9-i-1)*VW,x
         jmp trimx
         .endrepeat
-trimx:  jsr pump                ; (BLANK mode: the frame before, to the VDC)
-        inc col
-        lda col
-        cmp #VW
-        beq @done
-        jmp colloop
-@done:  rts
+trimx:  jmp pump                ; (BLANK mode: the frame before, to the VDC)
+
+flc:    dex                     ; the floor's lines and the ceiling's
+        ldy FLNS,x
+        lda FLRL,y
+        sta @s2+1
+        lda FLRH,y
+        sta @s2+2
+        lda FLTL,y
+        sta @s3+1
+        lda FLTH,y
+        sta @s3+2
+        lda FLCH,y
+        ldy col
+@s2:    sta BUF,y
+        ldy FLNS,x
+        lda FLCT,y
+        ldy col
+@s3:    sta BUF,y
+        cpx fxs
+        bne flc
+        jmp flx
+flmid:  lda fxs                 ; between two rays: the means of their
+        and #63                 ; lines (the same places in both halves)
+        sta t1
+        lda fye
+        and #63
+        tax
+        cpx t1
+        beq @x
+        bit flceil
+        bmi @mc
+@ml:    dex
+        lda FLNS,x
+        clc
+        adc FLNS+64,x
+        lsr a
+        tay
+        lda FLRL,y
+        sta @s4+1
+        lda FLRH,y
+        sta @s4+2
+        lda FLCH,y
+        ldy col
+@s4:    sta BUF,y
+        cpx t1
+        bne @ml
+@x:     jmp flx
+@mc:    dex
+        lda FLNS,x
+        clc
+        adc FLNS+64,x
+        lsr a
+        sta ysave
+        tay
+        lda FLRL,y
+        sta @s5+1
+        lda FLRH,y
+        sta @s5+2
+        lda FLTL,y
+        sta @s6+1
+        lda FLTH,y
+        sta @s6+2
+        lda FLCH,y
+        ldy col
+@s5:    sta BUF,y
+        ldy ysave
+        lda FLCT,y
+        ldy col
+@s6:    sta BUF,y
+        cpx t1
+        bne @mc
+        jmp flx
 
 TRJL:   .repeat 5, i
         .byte <.ident(.sprintf("tr%d", i+1))
@@ -1111,24 +1551,32 @@ TRJL:   .repeat 5, i
 TRJH:   .repeat 5, i
         .byte >.ident(.sprintf("tr%d", i+1))
         .endrepeat
-BLL:    .repeat 11, b
-        .byte <.ident(.sprintf("bl%d", b))
+
+; For a half-height: where the column's blank pairs, edge pair and full
+; pairs start (with the other tables: a copy in each bank)
+        .segment "TABLES"
+.macro JUMPS part
+        .repeat HHMAX + 1, h
+        .byte part .ident(.sprintf("bl%d", 10 - (h + 7) / 8))
         .endrepeat
-BLH:    .repeat 11, b
-        .byte >.ident(.sprintf("bl%d", b))
+        .repeat HHMAX + 1, h
+        .if h & 7
+        .byte part .ident(.sprintf("ed%d", h / 8))
+        .else
+        .byte part edone
+        .endif
         .endrepeat
-FLL:    .repeat 11, b
-        .byte <.ident(.sprintf("fl%d", b))
+        .repeat HHMAX + 1, h
+        .byte part .ident(.sprintf("fl%d", h / 8))
         .endrepeat
-FLH:    .repeat 11, b
-        .byte >.ident(.sprintf("fl%d", b))
-        .endrepeat
-EDL:    .repeat 10, n
-        .byte <.ident(.sprintf("ed%d", n))
-        .endrepeat
-EDH:    .repeat 10, n
-        .byte >.ident(.sprintf("ed%d", n))
-        .endrepeat
+.endmacro
+BJL:    JUMPS <
+BJH:    JUMPS >
+EJL     = BJL + HHMAX + 1
+FJL     = EJL + HHMAX + 1
+EJH     = BJH + HHMAX + 1
+FJH     = EJH + HHMAX + 1
+        .code
 
 ; ---------------------------------------------------------------------------
 ; Sprites. Every object is turned into the view's frame:
@@ -1894,6 +2342,10 @@ hudall: lda #HUD_FPS            ; the HUD numbers and the F1 mode
         lda #HUD_TIME
         ldy #26
         ldx #4
+        jsr hudfield
+        lda #HUD_FLOOR
+        ldy #30
+        ldx #4
         jmp hudfield
 
 ; X bytes from HUDNUM+Y to the HUD (offset A, first 256 cells) of 'draw'
@@ -2468,7 +2920,11 @@ random: lda rnd
 
 ; Fire: the nearest visible object across the middle column, nearer than
 ; the wall there, takes the hit
-shoot:  lda cool
+; The gun, before the view is drawn: its timers and the trigger.
+trigger:
+        lda #0
+        sta fired
+        lda cool
         beq :+
         dec cool
 :       lda flash
@@ -2491,8 +2947,14 @@ shoot:  lda cool
         sta cool
         lda #2
         sta flash
-        jsr snd_shot
-        ldx nvis
+        inc fired
+        jmp snd_shot
+
+; ... and after it: a shot hits the nearest drone in the middle of the view.
+shoot:  lda fired
+        bne :+
+        rts
+:       ldx nvis
 @h:     dex
         bmi @no
         stx sortn
@@ -2909,7 +3371,15 @@ sndtick:
 ; ---------------------------------------------------------------------------
 ; Joystick in port 2, W/S/A/D/Q/E, F1, and the agent byte
 input:
-        lda AGENT
+        ldx AGENTFL
+        beq :+
+        dex
+        txa
+        and #3
+        jsr floormode
+        lda #0
+        sta AGENTFL
+:       lda AGENT
         bpl @keys
         jsr joyact              ; tests: only the agent byte counts
         jmp @spc
@@ -2972,9 +3442,9 @@ input:
         and #$10
         cmp lastf1
         sta lastf1
-        beq @spc
+        beq @f3
         tax
-        beq @spc
+        beq @f3
         jsr drain               ; (BLANK: the frame on its way goes out first)
         ldy xmode
         iny
@@ -2983,6 +3453,18 @@ input:
         ldy #0
 :       sty xmode
         jsr modetxt
+@f3:    lda k0                  ; F3, on the press: the next floor
+        and #$20
+        cmp lastf3
+        sta lastf3
+        beq @spc
+        tax
+        beq @spc
+        ldx flmode
+        inx
+        txa
+        and #3
+        jsr floormode
 @spc:   rts
 
 setact: ora act

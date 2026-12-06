@@ -8,7 +8,7 @@ import sim
 from check import labels
 
 L = labels()
-labs = sorted((a, n) for n, a in L.items() if 0x1C00 <= a < 0x2800 and not n.startswith("@"))
+labs = sorted((a, n) for n, a in L.items() if 0x1C00 <= a < 0x4000 and not n.startswith("@"))
 
 
 def where(pc):
