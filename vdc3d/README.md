@@ -19,8 +19,8 @@ this hall.
 x128 -autostart vdc3d.prg        (look at the 80-column window)
 ```
 
-On a real C128: `vdc3d.d71` (1571) or `vdc3d.d64` (1541) holds the game
-and `vdcbench`; in 128 mode, with the 80-column monitor, `RUN"VDC3D"`. The
+On a real C128: `vdc3d.d71` (1571) or `vdc3d.d64` (1541) holds the game,
+`vdcbench`, `vdcprobe` and `vdcgfx`; in 128 mode, with the 80-column monitor, `RUN"VDC3D"`. The
 joystick goes in port 2.
 
 | key | action |
@@ -270,6 +270,61 @@ the VDC without waiting worked in emulators and not on the machine (YTM,
 the C128 port of Amaurote), and the cc65 VDC driver warns to test changes
 on a real VDC, not only in VICE.
 
+**On a real C128 (2026-12-11).** Through an MCE2HDMI converter, only
+RUNS draws a right picture; WAIT, NOWAIT, BLANK and BLANK+ put wrong
+characters on the screen. RUNS without the floor runs at 10 fps (x128:
+12-13). NOWAIT and BLANK+ don't wait, so that was expected; WAIT and BLANK
+do wait for "ready" before every byte, but look at it again 12-13 cycles
+(about 6 µs) after a write, where RUNS's single writes leave about 26
+cycles. So the guess is that right after a write the real chip's ready
+bit can't be trusted yet. `vdcprobe` is the test for it:
+
+- status bit 7, read every 8 cycles for 280 µs after one access: a write
+  to R31 in the display rows and in the blank, a register select, a write
+  to R18, a read of R31;
+- 70 reads of `$D600` against 70 reads of RAM: is the CPU slowed for the
+  VDC?
+- 1024 writes waiting for ready, with 6.5 to 22.5 µs from a write to the
+  next look at ready, then with R31 selected again before every byte (as
+  the KERNAL does), then at 1 MHz; each read back byte by byte, the slow
+  way, counting the wrong ones and showing the first;
+- a control written the slow way, which must have no wrong byte.
+
+Everything it shows is written slowly, after the measurements. In x128
+the traces show VICE's model (about 44 µs busy after a write in the
+display rows, 4 µs in the blank, nothing after a register select) and no
+byte is ever wrong.
+
+`vdcgfx` asks the same question in a way the eye can read, and keeps
+asking. Ten rows of the screen hold the same stripes, which move one
+column a pass. Each pass every row is written again in its own way, then
+read back slowly:
+
+- the control, the address set for every byte;
+- waiting for ready with 13 (WAIT), 15, 17, 21, 25 (RUNS) and 45
+  (STARWAKE) cycles from a write to the next look at ready;
+- the KERNAL's way, R31 selected before every byte;
+- no waiting, a byte every 13 cycles (NOWAIT) and every 64.
+
+A way the chip can't keep up with breaks its stripes, and its counts (this
+pass, all passes, passes with a wrong byte) grow. In x128 it does about
+1.5 passes a second and every row stays at 0.
+
+**What the real C128 said (2026-12-12, 271 passes, VDC version 1, that is
+an 8563 R8 or R9; x128 says 2).** Every way that waits for ready, from 13
+cycles up and the KERNAL's, wrote all 21,680 bytes right. Both ways
+that don't wait lost bytes: a byte every 13 cycles, 6464 wrong, in 182 of
+the 271 passes; even a byte every 64 cycles (32 µs), 6608 wrong in 204.
+The clean passes are about the share of the frame that is vertical blank,
+so in the blank the chip takes a byte every 6.5 µs, and in the display
+rows it can't take one every 32 µs. So the guess above was wrong: the
+ready bit can be trusted 13 cycles after a write, and nothing that doesn't
+wait can write in the display rows. VDC3D tried again the same day, from
+the Sidekick, agrees: WAIT, BLANK and RUNS draw a right picture, NOWAIT
+and BLANK+ (the two that don't wait) garble it. BLANK+ sends a byte every
+8 cycles in the blank, where vdcgfx shows that one every 13 is fine; a
+slower BLANK+ (`PFNOPS`) is the next thing to try.
+
 ## Files
 
 | file | what it is |
@@ -287,7 +342,9 @@ on a real VDC, not only in VICE.
 | `tests.py` | the tests (below) |
 | `film.py` | the GIF above, without an emulator: the program in `c128sim.py`, a bot on the joystick that turns to the drones, fires and walks from point to point, the VDC's screen drawn as `ref.py` draws it (`film.py OUT.gif`) |
 | `vdcbench.s` | the VDC benchmark (build: see `build.sh`) |
-| `build.sh` | builds `vdc3d.prg` and `vdcbench.prg` |
+| `vdcprobe.s` | what the VDC's ready bit does after each access, and which polled writes go wrong |
+| `vdcgfx.s` | ten striped rows, each rewritten every pass its own way and read back: which ways of writing the real VDC keeps up with, live |
+| `build.sh` | builds `vdc3d.prg`, `vdcbench.prg`, `vdcprobe.prg`, `vdcgfx.prg` and the disks |
 
 Units: positions are 8.8 fixed point in map cells; angles go from 0 to 2047
 for a full turn (0 = east, growing clockwise on the map); wall heights are
