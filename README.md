@@ -32,13 +32,42 @@ A Christmas card for a PAL Commodore 64: a multicolour bitmap tree drawn by a pr
 
 ---
 
+### 🍓 C128 accelerator: a Raspberry Pi on a Sidekick64 — *Claude Code (Opus 5.5)*
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/starwake_pi.gif" alt="STARWAKE run by the Sidekick64's Pi: filled ships in the cockpit window" width="420">
+  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/ringrunner.gif" alt="RINGRUNNER: the countdown and the start of a race on a track floating in space" width="420"><br>
+  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/vdc3d_pi.gif" alt="VDC3D run by the Pi: coloured corridors, a drone shot down" width="420">
+</p>
+
+A Sidekick64 cartridge with a Raspberry Pi 3 in the C128's expansion port becomes the graphics engine of the 80-column screen. The Pi runs the whole game and draws every frame. The C128 runs a client of about 500 bytes that copies the changed bytes to the VDC.
+
+Three original games run this way:
+
+- **STARWAKE**: space combat with filled, lit ships.
+- **RINGRUNNER**: anti-gravity racing on a 640×176 bitmap. Each row is written after the beam has passed it, so a frame never tears.
+- **VDC3D**: the shooter below.
+
+On a real PAL C128, the firmware's own logs give these frame rates:
+
+- **STARWAKE**: 45 frames a second on average. The same game gets about 8 on the 8502 alone.
+- **RINGRUNNER**: 44 to 47 frames a second.
+
+The Pi shows its menu on the 80-column screen at power-on. The Sidekick64 still works as before: it is the menu's fourth choice, and in a C64 it starts by itself.
+
+As far as we know, these are the first complete games whose 3D is computed by a Pi and shown on the VDC. The closest earlier work is frntc's RAD-Doom (a Pi running Doom for the VIC-II) and a cube computed by a Pi for the VDC in the Idun cartridge's samples. The GIFs come from the C128 model the tests use.
+
+The human, after a day of tests on the real machine: "it works great, nothing hung". The firmware is GPL 3, because it is derived from the Sidekick64's kernels; everything else is MIT. [c128-accel: the games, the firmware, how to install it](https://github.com/dexmac221/c128-accel)
+
+---
+
 ### 🛰️ VDC3D — *Claude Code (Opus 5.5, then Fable 5.2)*
 
 <p align="center">
   <img src="vdc3d/vdc3d_demo.gif" alt="VDC3D: the title over the turning view, then a game - two drones shot down in the hall, a walk into the east wing" width="640">
 </p>
 
-A first-person shooter for the Commodore 128's 80-column screen, with the CPU at 2 MHz: a derelict orbital station and eight hostile drones. The VDC chip has no sprites and a slow bitmap, so the view is 80×20 redefined characters: wall columns with their edge to the scan line, four dither densities, a colour for every cell, and enemies made of the 256 characters of 2×4 blocks, scaled to 13 sizes. A frame is drawn in one RAM bank while the frame before goes to the VDC from the other, in the vertical blank only. The floor's tiles come from the rays themselves (every line a ray crosses on its way to a wall), and a ray is cast for every other column only: the column between takes the mean of its neighbours where they hit the same wall. That is 10 to 13 frames a second in x128; the speed of a real VDC is still to be measured. The 6502 renderer is checked byte for byte against one in Python, and the whole program runs in a small C128 model for the tests, which also filmed this GIF with a bot on the joystick. Opus 5.5 built the engine and the game; Fable 5.2 added the floor and halved the rays. The human asked for "a simple floor with a few lines", and after playing it: "much better". [Game, renderer and measurements](vdc3d/README.md)
+A first-person shooter for the Commodore 128's 80-column screen, with the CPU at 2 MHz: a derelict orbital station and eight hostile drones. The VDC chip has no sprites and a slow bitmap, so the view is 80×20 redefined characters: wall columns with their edge to the scan line, four dither densities, a colour for every cell, and enemies made of the 256 characters of 2×4 blocks, scaled to 13 sizes. A frame is drawn in one RAM bank while the frame before goes to the VDC from the other, in the vertical blank only. The floor's tiles come from the rays themselves (every line a ray crosses on its way to a wall), and a ray is cast for every other column only: the column between takes the mean of its neighbours where they hit the same wall. That is 10 to 13 frames a second in x128; the speed of a real VDC is still to be measured. Run by the Sidekick64's Pi (above), it reaches 50 frames a second in the C128 model. The 6502 renderer is checked byte for byte against one in Python, and the whole program runs in a small C128 model for the tests, which also filmed this GIF with a bot on the joystick. Opus 5.5 built the engine and the game; Fable 5.2 added the floor and halved the rays. The human asked for "a simple floor with a few lines", and after playing it: "much better". [Game, renderer and measurements](vdc3d/README.md)
 
 ---
 
