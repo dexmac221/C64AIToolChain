@@ -57,6 +57,8 @@ The Pi shows its menu on the 80-column screen at power-on. The Sidekick64 still 
 
 As far as we know, these are the first complete games whose 3D is computed by a Pi and shown on the VDC. The closest earlier work is frntc's RAD-Doom (a Pi running Doom for the VIC-II) and a cube computed by a Pi for the VDC in the Idun cartridge's samples. The GIFs come from the C128 model the tests use.
 
+STARWAKE and VDC3D also run without the Pi, on a stock C128 at 2 MHz: slower, with wireframe ships in STARWAKE, and nothing in the expansion port. [One disk with both](https://github.com/dexmac221/c128-accel/releases/tag/native-1)
+
 The human, after a day of tests on the real machine: "it works great, nothing hung". The firmware is GPL 3, because it is derived from the Sidekick64's kernels; everything else is MIT. [c128-accel: the games, the firmware, how to install it](https://github.com/dexmac221/c128-accel)
 
 ---
