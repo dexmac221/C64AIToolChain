@@ -669,6 +669,7 @@ static void init_game(void) {
 }
 
 int main(void) {
+    AGENT_INPUT = 0;    /* the tape buffer is not empty after every loader (TeensyROM) */
     joy_install(joy_static_stddrv);
     seed_rng();
     demo_mode = 1;
