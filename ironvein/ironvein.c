@@ -779,11 +779,10 @@ void main(void) {
 
     joy_install(joy_static_stddrv);
     install_video();
-    memset((void*)PROBE_BASE, 0, 32);
-    POKE(MISS_COUNTER, 0);
-    POKE(0x033C, 0);            /* the tape buffer is not empty after every loader: */
-    POKE(0x033E, 0);            /* the TeensyROM's leaves code here, read as a */
-    POKE(PROFILE_ON, 0);        /* stick held down */
+    /* every byte the monitor and the agent talk through, input, hooks and
+       probes: the TeensyROM's loader runs here and leaves its code behind,
+       which read as a stick held down and a teleport out of the level */
+    memset((void*)0x033C, 0, PROBE_BASE + 32 - 0x033C);
     put_text2(1, 0, "IRON VEIN     FIRE SHOOTS   UP JUMPS");
     put_text2(1, 1, "ENERGY");
     put_text2(HUD_SCORE_X - 6, 1, "SCORE");
