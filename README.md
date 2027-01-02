@@ -529,7 +529,7 @@ Capture screenshots from VICE via the remote monitor. Supports multiple formats.
 
 ## Toolchain regression checks and development diary
 
-Python tooling requires Python 3.10+. Run the regression suite (the picture tests need Pillow):
+Python tooling requires Python 3.10+. Run the regression suite (the picture tests need Pillow and cc65):
 
 ```bash
 pip install -r requirements.txt
