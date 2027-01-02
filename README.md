@@ -4,6 +4,8 @@
 
 **Tested with:** **Google Gemini 3** · **Claude Sonnet 4.5 / 4.6** · **Claude Opus 4.5 / 4.6** (GitHub Copilot, Cursor) · **OpenAI GPT-5.5 / Codex** · **Claude Fable 5** · **Claude Fable 5.1** · **Claude Fable 5.2** · **Claude Opus 5.5** (Claude Code)
 
+**See also:** [c128-accel](https://github.com/dexmac221/c128-accel), the Commodore 128 games drawn by a Raspberry Pi on the 80-column VDC screen · [www.dexmac.com](https://www.dexmac.com), the author's other projects and articles
+
 ### How It Works as a Benchmark
 
 The agent is given the workspace and asked to:
@@ -35,17 +37,17 @@ A Christmas card for a PAL Commodore 64: a multicolour bitmap tree drawn by a pr
 ### 🍓 C128 accelerator: a Raspberry Pi on a Sidekick64 — *Claude Code (Opus 5.5)*
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/starwake_pi.gif" alt="STARWAKE run by the Sidekick64's Pi: filled ships in the cockpit window" width="420">
-  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/ringrunner.gif" alt="RINGRUNNER: the countdown and the start of a race on a track floating in space" width="420"><br>
-  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/vdc3d_pi.gif" alt="VDC3D run by the Pi: coloured corridors, a drone shot down" width="420">
+  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/starwake_pi.gif" alt="STARWAKE for the Commodore 128 VDC, run by the Sidekick64's Pi: filled ships in the cockpit window" width="420">
+  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/ringrunner.gif" alt="RINGRUNNER for the Commodore 128 VDC: the countdown and the start of a race on a track floating in space" width="420"><br>
+  <img src="https://raw.githubusercontent.com/dexmac221/c128-accel/main/media/vdc3d_pi.gif" alt="VDC3D for the Commodore 128 VDC, run by the Pi: coloured corridors, a drone shot down" width="420">
 </p>
 
 A Sidekick64 cartridge with a Raspberry Pi 3 in the C128's expansion port becomes the graphics engine of the 80-column screen. The Pi runs the whole game and draws every frame. The C128 runs a client of about 500 bytes that copies the changed bytes to the VDC.
 
-Three original games run this way:
+Three original games for the Commodore 128's VDC run this way, in [c128-accel](https://github.com/dexmac221/c128-accel):
 
-- **STARWAKE**: space combat with filled, lit ships.
-- **RINGRUNNER**: anti-gravity racing on a 640×176 bitmap. Each row is written after the beam has passed it, so a frame never tears.
+- **STARWAKE**: Elite-style space combat with filled, lit ships.
+- **RINGRUNNER**: WipEout-style anti-gravity racing on a 640×176 bitmap. Each row is written after the beam has passed it, so a frame never tears.
 - **VDC3D**: the shooter below.
 
 On a real PAL C128, the firmware's own logs give these frame rates:
